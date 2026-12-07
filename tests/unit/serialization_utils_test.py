@@ -109,7 +109,8 @@ def test_serialize_multiindex_index_simple():
     assert set(second_df.columns) ==  set(['index_a', 'index_b', 'a', 'b'])
 
     def decode_bytes_column(col):
-        return [v.decode('utf-8').strip('"') if v is not None else None for v in col]
+        # fastparquet wrote these cells as bytes; pyarrow writes str
+        return [(v.decode('utf-8') if isinstance(v, bytes) else v).strip('"') if v is not None else None for v in col]
 
     assert decode_bytes_column(second_df['index_a']) == ['foo', 'foo', 'bar', 'bar', 'bar', 'baz']
     assert decode_bytes_column(second_df['index_b']) == ['a', 'b', 'a', 'b', 'c', 'a']

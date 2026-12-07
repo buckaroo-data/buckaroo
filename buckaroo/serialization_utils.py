@@ -5,12 +5,8 @@ import pandas as pd
 from typing import Dict, Any, List, Mapping, Tuple, Optional, Literal, Union, TypedDict, NotRequired
 from pandas._libs.tslibs import timezones
 from pandas.core.dtypes.dtypes import DatetimeTZDtype
-try:
-    from fastparquet import json as fp_json
-    HAS_FASTPARQUET = True
-except ImportError:
-    fp_json = None
-    HAS_FASTPARQUET = False
+import pyarrow as pa
+import pyarrow.parquet as pq
 import logging
 
 from buckaroo.df_util import old_col_new_col, to_chars
@@ -28,7 +24,7 @@ Fmt = Literal['parquet_buffer', 'parquet_b64', 'json']
 
 
 # ``json_columns`` names exactly the columns whose string cells are JSON-encoded
-# (the fastparquet ``object_encoding='json'`` convention). The JS decoder
+# (every object/categorical column; the legacy fastparquet convention). The JS decoder
 # JSON-parses only those columns; when the key is absent it falls back to legacy
 # parse-all (correct for the pandas path). Native-parquet senders
 # (polars/xorq/pyarrow) emit ``json_columns: []`` so no string cell is parsed.
@@ -194,21 +190,6 @@ def pd_to_obj(df: pd.DataFrame) -> List[Dict[str, Any]]:
         pass
 
 
-if HAS_FASTPARQUET:
-    class MyJsonImpl(fp_json.BaseImpl):
-        def __init__(self):
-            pass
-            #for some reason the following line causes errors, so I have to reimport ujson_dumps
-            # from pandas._libs.json import ujson_dumps
-            # self.dumps = ujson_dumps
-
-        def dumps(self, data):
-            from pandas._libs.json import ujson_dumps
-            return ujson_dumps(data, default_handler=str).encode("utf-8")
-
-        def loads(self, s):
-            return self.api.loads(s)
-
 def get_multiindex_to_cols_sers(index: pd.Index) -> List[Tuple[str, Any]]: #pd.Series[Any]
     if not isinstance(index, pd.MultiIndex):
         return []
@@ -234,27 +215,32 @@ def prepare_df_for_serialization(df:pd.DataFrame) -> pd.DataFrame:
         df2['index'] = df2.index
     return df2
 
+def _json_cell_or_null(val: Any) -> Optional[str]:
+    """JSON-encode one object-column cell. Missing values stay null so the
+    decoder sees a null cell, as it does for a null in a native column."""
+    if val is None or val is pd.NA or val is pd.NaT:
+        return None
+    if isinstance(val, float) and val != val:
+        return None
+    return _json_encode_cell(val)
+
+
 def to_parquet(df: pd.DataFrame) -> bytes:
-    if not HAS_FASTPARQUET:
-        raise ImportError(
-            "fastparquet is required for parquet serialization but is not installed. "
-            "Install it with: pip install fastparquet")
+    """Serialize a DataFrame to parquet bytes with pyarrow.
 
-    data: BytesIO = BytesIO()
-
-    # data.close doesn't work in pyodide, so we make close a no-op
-    orig_close = data.close
-    data.close = lambda: None
+    Object and categorical cells are JSON-encoded to strings (the decoder
+    parses them back); every other column is written natively.
+    """
     # I don't like this copy.  modify to keep the same data with different names
     df2 = prepare_df_for_serialization(df)
 
-    # Convert PyArrow-backed string columns to object dtype for fastparquet compatibility
-    # pandas 3.0+ uses PyArrow strings by default, which fastparquet can't handle directly
+    # pandas 3 uses a string dtype by default; treat it like object so its cells
+    # are JSON-encoded with the rest.
     for col in df2.columns:
         if pd.api.types.is_string_dtype(df2[col].dtype) and not pd.api.types.is_object_dtype(df2[col].dtype):
             df2[col] = df2[col].astype('object')
 
-    # Convert dtypes that fastparquet can't handle to string/object
+    # Convert dtypes that have no parquet equivalent here to string/object
     for col in df2.columns:
         dtype = df2[col].dtype
         if isinstance(dtype, (pd.PeriodDtype, pd.IntervalDtype)):
@@ -266,25 +252,24 @@ def to_parquet(df: pd.DataFrame) -> bytes:
             if len(sample) > 0 and isinstance(sample.iloc[0], bytes):
                 df2[col] = df2[col].apply(lambda x: x.hex() if isinstance(x, bytes) else x)
 
-    obj_columns = df2.select_dtypes([pd.CategoricalDtype(), 'object']).columns.to_list()
-    encodings = {k:'json' for k in obj_columns}
+    json_columns = df2.select_dtypes([pd.CategoricalDtype(), 'object']).columns.to_list()
+    for col in json_columns:
+        df2[col] = pd.Series(
+            [_json_cell_or_null(v) for v in df2[col].astype(object)], index=df2.index, dtype=object)
 
-    orig_get_cached_codec = fp_json._get_cached_codec
-    def fake_get_cached_codec():
-        return MyJsonImpl()
-
-    fp_json._get_cached_codec = fake_get_cached_codec
     try:
-        df2.to_parquet(data, engine='fastparquet', object_encoding=encodings)
+        table = pa.Table.from_pandas(df2, preserve_index=False)
+        # A column with no non-null cells infers as arrow's null type; keep it a string column
+        for col in json_columns:
+            if table.schema.field(col).type == pa.null():
+                table = table.set_column(
+                    table.schema.get_field_index(col), col, pa.nulls(len(table), pa.string()))
+        sink = pa.BufferOutputStream()
+        pq.write_table(table, sink)
     except Exception as e:
         logger.error("error serializing to parquet %r", e)
         raise
-    finally:
-        data.close = orig_close
-        fp_json._get_cached_codec = orig_get_cached_codec
-
-    data.seek(0)
-    return data.read()
+    return sink.getvalue().to_pybytes()
 
 
 def buffer_payload(parquet_bytes: bytes, buffer_index: int = 0,
@@ -344,7 +329,7 @@ def encode_df(df, transport: Transport, layout: Optional[Layout] = None, fmt: Op
 
     ``layout='wide'`` marks the single-row ``{col}__{stat}`` summary-stats
     shape; it rides on the envelope, orthogonal to the format. ``to_parquet``
-    lets each backend inject its own serializer (fastparquet/polars/pyarrow)
+    lets each backend inject its own serializer (pandas/polars/xorq, all via pyarrow)
     while sharing the envelope wrapping.
 
     Returns ``(envelope_dict, buffers)``. ``buffers`` is ``[]`` unless ``fmt``
