@@ -1,4 +1,8 @@
 from datetime import date
+import json
+import subprocess
+import sys
+import textwrap
 import pytest
 import pandas as pd
 from buckaroo.ddd_library import get_multiindex_with_names_index_df, get_multiindex_cols_df, get_multiindex_index_df
@@ -136,6 +140,36 @@ def test_serialize_naive_json():
     #response here
     assert len(output) > 20
     
+@pytest.mark.skipif(int(pd.__version__.split(".")[0]) < 3,
+    reason="fastparquet is still used on pandas 2.x")
+def test_to_parquet_works_without_fastparquet():
+    """fastparquet is retired upstream and breaks on new pandas; to_parquet must
+    not need it. Blocks the import in a subprocess, then decodes the output the
+    way the JS side does: every non-index string cell is JSON."""
+    code = textwrap.dedent("""
+        import sys
+        sys.modules["fastparquet"] = None
+        import io, json
+        import pandas as pd
+        import pyarrow.parquet as pq
+        from buckaroo.serialization_utils import to_parquet
+        df = pd.DataFrame({"n": [1, 2], "s": ["a", None], "o": [{"k": 1}, [1, 2]]})
+        table = pq.read_table(io.BytesIO(to_parquet(df)))
+        print(json.dumps({"cols": table.column_names, "rows": table.to_pylist()}, default=str))
+    """)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    result = json.loads(out.stdout)
+    assert set(result["cols"]) == {"index", "a", "b", "c"}
+    rows = result["rows"]
+    # columns are renamed in order: n -> a, s -> b, o -> c
+    assert [r["a"] for r in rows] == [1, 2]
+    def decode(v):
+        return None if v is None else json.loads(v)
+    assert [decode(r["b"]) for r in rows] == ["a", None]
+    assert [decode(r["c"]) for r in rows] == [{"k": 1}, [1, 2]]
+
+
 # def test_int_overflow_validation():
 #     value=float('nan')
 #     class Model(BaseModel):
