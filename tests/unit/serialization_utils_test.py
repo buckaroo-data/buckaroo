@@ -1,8 +1,11 @@
+import base64
 from datetime import date
+from io import BytesIO
 import json
 import subprocess
 import sys
 import textwrap
+import pyarrow.parquet as pq
 import pytest
 import pandas as pd
 from buckaroo.ddd_library import get_multiindex_with_names_index_df, get_multiindex_cols_df, get_multiindex_index_df
@@ -113,7 +116,8 @@ def test_serialize_multiindex_index_simple():
     assert set(second_df.columns) ==  set(['index_a', 'index_b', 'a', 'b'])
 
     def decode_bytes_column(col):
-        return [v.decode('utf-8').strip('"') if v is not None else None for v in col]
+        # fastparquet wrote these cells as bytes; pyarrow writes str
+        return [(v.decode('utf-8') if isinstance(v, bytes) else v).strip('"') if v is not None else None for v in col]
 
     assert decode_bytes_column(second_df['index_a']) == ['foo', 'foo', 'bar', 'bar', 'bar', 'baz']
     assert decode_bytes_column(second_df['index_b']) == ['a', 'b', 'a', 'b', 'c', 'a']
@@ -147,25 +151,25 @@ def test_to_parquet_works_without_fastparquet():
     not need it. Blocks the import in a subprocess, then decodes the output the
     way the JS side does: every non-index string cell is JSON."""
     code = textwrap.dedent("""
+        import base64
         import sys
         sys.modules["fastparquet"] = None
-        import io, json
         import pandas as pd
-        import pyarrow.parquet as pq
         from buckaroo.serialization_utils import to_parquet
         df = pd.DataFrame({"n": [1, 2], "s": ["a", None], "o": [{"k": 1}, [1, 2]]})
-        table = pq.read_table(io.BytesIO(to_parquet(df)))
-        print(json.dumps({"cols": table.column_names, "rows": table.to_pylist()}, default=str))
+        print(base64.b64encode(to_parquet(df)).decode())
     """)
-    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=120)
     assert out.returncode == 0, out.stderr
-    result = json.loads(out.stdout)
-    assert set(result["cols"]) == {"index", "a", "b", "c"}
-    rows = result["rows"]
+    table = pq.read_table(BytesIO(base64.b64decode(out.stdout.strip().splitlines()[-1])))
+    rows = table.to_pylist()
+    assert set(table.column_names) == {"index", "a", "b", "c"}
     # columns are renamed in order: n -> a, s -> b, o -> c
     assert [r["a"] for r in rows] == [1, 2]
+
     def decode(v):
         return None if v is None else json.loads(v)
+
     assert [decode(r["b"]) for r in rows] == ["a", None]
     assert [decode(r["c"]) for r in rows] == [{"k": 1}, [1, 2]]
 

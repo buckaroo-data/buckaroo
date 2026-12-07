@@ -11,6 +11,8 @@ try:
 except ImportError:
     fp_json = None
     HAS_FASTPARQUET = False
+import pyarrow as pa
+import pyarrow.parquet as pq
 import logging
 
 from buckaroo.df_util import old_col_new_col, to_chars
@@ -236,27 +238,22 @@ def prepare_df_for_serialization(df:pd.DataFrame) -> pd.DataFrame:
         df2['index'] = df2.index
     return df2
 
-def to_parquet(df: pd.DataFrame) -> bytes:
-    if not HAS_FASTPARQUET:
-        raise ImportError(
-            "fastparquet is required for parquet serialization but is not installed. "
-            "Install it with: pip install fastparquet")
+# fastparquet is retired upstream and was written against pandas 2.x, so it is
+# only used there; pandas 3 and later always go through pyarrow.
+_PANDAS_MAJOR = int(pd.__version__.split('.')[0])
 
-    data: BytesIO = BytesIO()
 
-    # data.close doesn't work in pyodide, so we make close a no-op
-    orig_close = data.close
-    data.close = lambda: None
+def _normalize_for_parquet(df: pd.DataFrame) -> pd.DataFrame:
+    """Rename columns and coerce dtypes with no parquet equivalent to string/object."""
     # I don't like this copy.  modify to keep the same data with different names
     df2 = prepare_df_for_serialization(df)
 
-    # Convert PyArrow-backed string columns to object dtype for fastparquet compatibility
-    # pandas 3.0+ uses PyArrow strings by default, which fastparquet can't handle directly
+    # pandas 3 uses a string dtype by default; treat it like object so its cells
+    # are JSON-encoded with the rest.
     for col in df2.columns:
         if pd.api.types.is_string_dtype(df2[col].dtype) and not pd.api.types.is_object_dtype(df2[col].dtype):
             df2[col] = df2[col].astype('object')
 
-    # Convert dtypes that fastparquet can't handle to string/object
     for col in df2.columns:
         dtype = df2[col].dtype
         if isinstance(dtype, (pd.PeriodDtype, pd.IntervalDtype)):
@@ -267,6 +264,48 @@ def to_parquet(df: pd.DataFrame) -> bytes:
             sample = df2[col].dropna().head(1)
             if len(sample) > 0 and isinstance(sample.iloc[0], bytes):
                 df2[col] = df2[col].apply(lambda x: x.hex() if isinstance(x, bytes) else x)
+    return df2
+
+
+def _json_cell_or_null(val: Any) -> Optional[str]:
+    """JSON-encode one object-column cell. Missing values stay null so the
+    decoder sees a null cell, as it does for a null in a native column."""
+    if val is None or val is pd.NA or val is pd.NaT:
+        return None
+    if isinstance(val, float) and val != val:
+        return None
+    return _json_encode_cell(val)
+
+
+def _to_parquet_pyarrow(df2: pd.DataFrame) -> bytes:
+    """Object and categorical cells are JSON-encoded to strings (the decoder
+    parses them back); every other column is written natively."""
+    json_columns = df2.select_dtypes([pd.CategoricalDtype(), 'object']).columns.to_list()
+    for col in json_columns:
+        df2[col] = pd.Series(
+            [_json_cell_or_null(v) for v in df2[col].astype(object)], index=df2.index, dtype=object)
+
+    try:
+        table = pa.Table.from_pandas(df2, preserve_index=False)
+        # A column with no non-null cells infers as arrow's null type; keep it a string column
+        for col in json_columns:
+            if table.schema.field(col).type == pa.null():
+                table = table.set_column(
+                    table.schema.get_field_index(col), col, pa.nulls(len(table), pa.string()))
+        sink = pa.BufferOutputStream()
+        pq.write_table(table, sink)
+    except Exception as e:
+        logger.error("error serializing to parquet %r", e)
+        raise
+    return sink.getvalue().to_pybytes()
+
+
+def _to_parquet_fastparquet(df2: pd.DataFrame) -> bytes:
+    data: BytesIO = BytesIO()
+
+    # data.close doesn't work in pyodide, so we make close a no-op
+    orig_close = data.close
+    data.close = lambda: None
 
     obj_columns = df2.select_dtypes([pd.CategoricalDtype(), 'object']).columns.to_list()
     encodings = {k:'json' for k in obj_columns}
@@ -287,6 +326,13 @@ def to_parquet(df: pd.DataFrame) -> bytes:
 
     data.seek(0)
     return data.read()
+
+
+def to_parquet(df: pd.DataFrame) -> bytes:
+    df2 = _normalize_for_parquet(df)
+    if HAS_FASTPARQUET and _PANDAS_MAJOR < 3:
+        return _to_parquet_fastparquet(df2)
+    return _to_parquet_pyarrow(df2)
 
 
 def buffer_payload(parquet_bytes: bytes, buffer_index: int = 0,
