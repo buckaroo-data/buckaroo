@@ -203,7 +203,9 @@ if HAS_FASTPARQUET:
             # self.dumps = ujson_dumps
 
         def dumps(self, data):
-            from pandas._libs.json import ujson_dumps
+            # pandas._libs.json became pandas._libs._ujson in pandas 3.1;
+            # pandas.io.json re-exports it under both.
+            from pandas.io.json import ujson_dumps
             return ujson_dumps(data, default_handler=str).encode("utf-8")
 
         def loads(self, s):
