@@ -101,7 +101,6 @@ class DiagnosticsHandler(tornado.web.RequestHandler):
                 "tornado": _check_dependency("tornado"),
                 "pandas": _check_dependency("pandas"),
                 "pyarrow": _check_dependency("pyarrow"),
-                "fastparquet": _check_dependency("fastparquet"),
                 "mcp": _check_dependency("mcp"),
                 "polars": _check_dependency("polars"),
             },
