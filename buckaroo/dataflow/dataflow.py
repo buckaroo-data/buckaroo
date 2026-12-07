@@ -2,7 +2,6 @@ from typing import (
     Generic, List, Literal, Optional, Protocol, Tuple, Type, TypedDict, cast,
     Dict as TDict, Any as TAny, Union)
 from typing_extensions import override
-import six
 import warnings
 import pandas as pd
 from traitlets import Unicode, Any, observe, Dict, Enum
@@ -187,7 +186,7 @@ class DataFlow(ABCDataflow[DataFrameT], Generic[DataFrameT]):
                 # No handler stored the original exc_info — propagate the
                 # current exception rather than subscripting None.
                 raise
-            six.reraise(self.exception[0], self.exception[1], self.exception[2])
+            raise self.exception[1].with_traceback(self.exception[2])
 
     autocleaning_klass = SentinelAutocleaning
     autoclean_conf = tuple()

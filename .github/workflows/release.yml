@@ -19,7 +19,7 @@ permissions:
 jobs:
   release:
     name: Release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: pypi
     outputs:
@@ -192,7 +192,7 @@ jobs:
     if: needs.release.result == 'success'
     # GitHub-hosted runner required: npm Trusted Publishing OIDC is only
     # supported on github-hosted runners.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: npm
     permissions:
