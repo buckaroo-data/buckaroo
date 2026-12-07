@@ -403,7 +403,7 @@ requires-dist = [
     { name = "pl-series-hash", marker = "extra == 'dev'", specifier = "==0.2.1" },
     { name = "pl-series-hash", marker = "extra == 'polars'", specifier = "==0.2.1" },
     { name = "playwright", marker = "extra == 'dev'" },
-    { name = "polars", marker = "extra == 'polars'", specifier = ">=1.24.0" },
+    { name = "polars", marker = "extra == 'polars'", specifier = ">=1.24.0,<2" },
     { name = "polars", extras = ["timezone"], marker = "extra == 'polars'" },
     { name = "pyarrow", marker = "python_full_version < '3.13'", specifier = ">=18.0.0" },
     { name = "pyarrow", marker = "python_full_version == '3.13.*'" },
@@ -427,7 +427,7 @@ requires-dist = [
     { name = "tornado", marker = "extra == 'xorq'", specifier = ">=6.0" },
     { name = "twine", marker = "extra == 'packaging-tools'" },
     { name = "watchfiles", marker = "extra == 'dev'" },
-    { name = "xorq", marker = "python_full_version < '3.14' and extra == 'xorq'", specifier = ">=0.3.25" },
+    { name = "xorq", marker = "python_full_version < '3.14' and extra == 'xorq'", specifier = ">=0.3.25,<0.5" },
 ]
 provides-extras = ["dev", "jupyterlab", "marimo", "mcp", "notebook", "packaging-tools", "polars", "server", "test", "xorq"]
 
@@ -443,7 +443,7 @@ dev = [
     { name = "nbval", specifier = ">=0.9" },
     { name = "pandas", marker = "python_full_version < '3.13'", specifier = ">=1.5.3" },
     { name = "playwright" },
-    { name = "polars", specifier = ">=1.5.0" },
+    { name = "polars", specifier = ">=1.5.0,<2" },
     { name = "polars", extras = ["timezone"] },
     { name = "pyarrow" },
     { name = "pydantic", specifier = ">=2.5.2" },
