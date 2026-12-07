@@ -27,6 +27,7 @@ dist-ssr
 /test-results/
 /playwright-report/
 /blob-report/
+/wasm-notebook-output/
 /playwright/.cache/
 
 # Theme screenshot audit

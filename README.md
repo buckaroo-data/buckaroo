@@ -63,7 +63,7 @@ Buckaroo works in the following notebook environments:
 - `Claude Code` (via MCP)
 
 Buckaroo works with the following DataFrame libraries:
-- **pandas** (version >=1.3.5)
+- **pandas** (version >=1.5.3)
 - **polars** (optional, `pip install buckaroo[polars]`)
 
 
