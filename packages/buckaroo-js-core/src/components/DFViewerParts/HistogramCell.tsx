@@ -112,7 +112,7 @@ export const TypedHistogramCell = ({histogramArr, context, className, colorSchem
     const boolFalseStroke = isLight ? '#666' : '#000';
 
     // used to prevent duplicate IDs which lead to a nasty bug where patterns aren't applied
-    // https://github.com/paddymul/buckaroo/issues/292
+    // https://github.com/buckaroo-data/buckaroo/issues/292
     const gensym = (base: string) => {
         const id = `${base}-${crypto.randomUUID()}`;
         return [id, `url(#${id})`];

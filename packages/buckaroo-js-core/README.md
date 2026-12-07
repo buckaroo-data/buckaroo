@@ -1,6 +1,6 @@
 # buckaroo-js-core
 
-React + AG-Grid components and the infinite-scroll data layer that power the [Buckaroo](https://github.com/paddymul/buckaroo) DataFrame viewer.
+React + AG-Grid components and the infinite-scroll data layer that power the [Buckaroo](https://github.com/buckaroo-data/buckaroo) DataFrame viewer.
 
 This package is the framework-agnostic JS half of Buckaroo. The Python widget side ships it bundled inside `buckaroo` on PyPI; you only need to install this package directly if you are:
 
@@ -63,7 +63,7 @@ pnpm run test:pw         # Playwright against Storybook
 pnpm storybook           # interactive component dev
 ```
 
-The package is part of the Buckaroo pnpm workspace at the repo root; see the [main README](https://github.com/paddymul/buckaroo) for the full build/release flow.
+The package is part of the Buckaroo pnpm workspace at the repo root; see the [main README](https://github.com/buckaroo-data/buckaroo) for the full build/release flow.
 
 ## License
 

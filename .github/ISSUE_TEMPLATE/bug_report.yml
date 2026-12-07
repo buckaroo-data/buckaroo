@@ -13,7 +13,7 @@ body:
           required: true
         - label: >
             I have confirmed this bug exists on the
-            [latest version](https://github.com/paddymul/buckaroo) of Buckaroo.
+            [latest version](https://github.com/buckaroo-data/buckaroo) of Buckaroo.
           required: true
 
   - type: dropdown
@@ -36,7 +36,7 @@ body:
       label: Reproducible example
       description: >
         Please follow [this guide](https://matthewrocklin.com/blog/work/2018/02/28/minimal-bug-reports) on how to
-        provide a minimal, copy-pastable example. [Infinity displays as blank](https://github.com/paddymul/buckaroo/issues/122) is an excellent buckaroo example. Include the (wrong) output if applicable.
+        provide a minimal, copy-pastable example. [Infinity displays as blank](https://github.com/buckaroo-data/buckaroo/issues/122) is an excellent buckaroo example. Include the (wrong) output if applicable.
       value: |
         ```python
 

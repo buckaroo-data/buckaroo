@@ -93,7 +93,7 @@ def check_and_fix_df(df:pd.DataFrame) -> pd.DataFrame:
         print("Your dataframe has duplicate columns. Buckaroo requires distinct column names")
         raise DuplicateColumnsException("Your dataframe has duplicate columns. Buckaroo requires distinct column names")
     if not is_dataframe_datetime_safe(df):
-        print("your dataframe has a column or index with a datetime series without atimezone.  Setting a default UTC timezone to proceed with display. https://github.com/paddymul/buckaroo/issues/277")
+        print("your dataframe has a column or index with a datetime series without atimezone.  Setting a default UTC timezone to proceed with display. https://github.com/buckaroo-data/buckaroo/issues/277")
         return fix_df_dates(df)
     return df
 

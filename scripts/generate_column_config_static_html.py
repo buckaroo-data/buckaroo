@@ -70,9 +70,9 @@ def float_fixture():
 
 def link_fixture():
     df = pd.DataFrame({
-        "raw": ["https://github.com/paddymul/buckaroo",
+        "raw": ["https://github.com/buckaroo-data/buckaroo",
             "https://github.com/pola-rs/polars"],
-        "linkify": ["https://github.com/paddymul/buckaroo",
+        "linkify": ["https://github.com/buckaroo-data/buckaroo",
             "https://github.com/pola-rs/polars"],
     })
     cfg = {"linkify": {"displayer_args": {"displayer": "linkify"}}}
