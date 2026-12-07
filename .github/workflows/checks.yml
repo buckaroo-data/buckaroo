@@ -19,7 +19,7 @@ concurrency:
 jobs:
   LintPython:
     name: Python / Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -43,7 +43,7 @@ jobs:
   # pyproject.toml — that file's name is not auto-discovered.
   TypeCheck:
     name: Python / Typecheck (non-blocking)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     continue-on-error: true
     steps:
@@ -71,7 +71,7 @@ jobs:
 
   TestJS:
     name: JS / Build + Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -100,7 +100,7 @@ jobs:
 
   BuildWheel:
     name: Build JS + Python Wheel
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -150,7 +150,7 @@ jobs:
       github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: testpypi
     permissions:
@@ -229,7 +229,7 @@ jobs:
   TestMCPWheel:
     name: MCP / Integration (wheel)
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -271,7 +271,7 @@ jobs:
   SmokeTestExtras:
     name: Smoke / Optional Extras
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -327,7 +327,7 @@ jobs:
 
   TestPython:
     name: Python / Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -350,7 +350,7 @@ jobs:
 
   TestPythonMaxVersions:
     name: Python / Test (Max Versions)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -400,7 +400,7 @@ jobs:
   TestStorybook:
     name: Storybook Playwright Tests
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -440,7 +440,7 @@ jobs:
   TestStaticEmbed:
     name: Static Embed Playwright Tests
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -473,7 +473,7 @@ jobs:
 
   StylingScreenshots:
     name: Styling Screenshots (Before / After)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -574,7 +574,7 @@ jobs:
   TestServer:
     name: Server Playwright Tests
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -611,7 +611,7 @@ jobs:
   TestMarimo:
     name: Marimo Playwright Tests
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v7
@@ -650,7 +650,7 @@ jobs:
   TestWASMMarimo:
     name: WASM Marimo Playwright Tests
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@v7
@@ -692,7 +692,7 @@ jobs:
 
   CheckDocs:
     name: Docs / Build + Check Links
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -719,7 +719,7 @@ jobs:
   TestJupyterLab:
     name: JupyterLab Playwright Tests
     needs: [BuildWheel]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
