@@ -197,7 +197,7 @@ _STORAGE_TYPES = {
     "str": pa.string(), "bytes": pa.binary(), "decimal": pa.string(), "date": pa.date32(),
     "time": pa.time64("us"), "timedelta": pa.duration("us"), "np.datetime64": pa.int64(),
     "np.timedelta64": pa.int64(), "pd.Timestamp": pa.int64(), "pd.Timedelta": pa.int64(), "pd.NaT": pa.bool_(),
-    "pd.Period": pa.int64(), ERROR_TAG: pa.string()}
+    "pd.Period": pa.int64(), "empty_dict": pa.bool_(), ERROR_TAG: pa.string()}
 # Stored as themselves: pyarrow converts these exactly in both directions.
 _NATIVE = {"null", "bool", "int", "uint", "float", "str", "bytes", "date", "time", "timedelta", "datetime", ERROR_TAG}
 _NP_STORAGE = {"b": pa.bool_(), "i": pa.int64(), "u": pa.uint64(), "f": pa.float64()}
@@ -265,6 +265,8 @@ def _spec(v: Any) -> Dict[str, Any]:
         of = _NULL if not specs else specs[0] if len(specs) == 1 else {"t": "union", "of": specs}
         return {"t": "list" if tv is list else "tuple", "of": of}
     if tv is dict:
+        if not v:
+            return {"t": "empty_dict"}  # parquet can't write a struct with no fields
         if not all(type(k) is str for k in v):
             raise _Uncacheable(v)
         return {"t": "dict", "fields": [[k, _spec(x)] for k, x in v.items()]}
@@ -306,7 +308,7 @@ def _store(spec: Dict[str, Any], v: Any) -> Any:
         return int(v.astype(np.int64))
     if t in ("pd.Timestamp", "pd.Timedelta"):
         return v.value
-    if t == "pd.NaT":
+    if t == "pd.NaT" or t == "empty_dict":
         return True
     if t == "pd.Period":
         return v.ordinal
@@ -345,6 +347,8 @@ def _decode(spec: Dict[str, Any], x: Any) -> Any:
         return pd.Timedelta(x, unit="ns").as_unit(spec["unit"])
     if t == "pd.NaT":
         return pd.NaT
+    if t == "empty_dict":
+        return {}
     if t == "pd.Period":
         return pd.Period(ordinal=x, freq=spec["freq"])
     if t == "pd.Interval":

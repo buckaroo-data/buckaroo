@@ -3,8 +3,12 @@
 #
 # Verifies that Buckaroo renders correctly inside marimo WASM via anywidget.
 #
+# Pyodide installs the wheel this script finds, not the release on PyPI: the
+# Playwright test answers Pyodide's package index request with that wheel.
+#
 # Usage:
-#   bash scripts/test_playwright_wasm_marimo.sh
+#   bash scripts/test_playwright_wasm_marimo.sh            # uses dist/buckaroo-*.whl
+#   BUCKAROO_WHEEL=/path/to/buckaroo-X-py3-none-any.whl bash scripts/test_playwright_wasm_marimo.sh
 set -e
 
 cd "$(dirname "$0")/.."
@@ -44,20 +48,29 @@ uv run marimo --version || {
 }
 success "marimo is available"
 
-# ---------- 2. Generate WASM HTML if needed ----------------------------------------
+# ---------- 2. Find the built wheel and generate the WASM HTML ----------------------
 
-log_message "Checking WASM HTML output..."
-WASM_HTML_DIR="$ROOT_DIR/docs/extra-html/example_notebooks/buckaroo_simple"
-if [ ! -f "$WASM_HTML_DIR/index.html" ]; then
-    log_message "WASM HTML not found. Generating from marimo notebook..."
-    bash "$ROOT_DIR/scripts/marimo_wasm_output.sh" "buckaroo_simple.py" "run" || {
-        error "Failed to generate WASM HTML"
-        exit 1
-    }
-    success "WASM HTML generated"
-else
-    success "WASM HTML already present"
+log_message "Looking for the built wheel..."
+if [ -z "${BUCKAROO_WHEEL:-}" ]; then
+    BUCKAROO_WHEEL="$(ls "$ROOT_DIR"/dist/buckaroo-*.whl 2>/dev/null | head -1)"
 fi
+if [ -z "$BUCKAROO_WHEEL" ] || [ ! -f "$BUCKAROO_WHEEL" ]; then
+    error "No built wheel. Run scripts/full_build.sh, or set BUCKAROO_WHEEL to a buckaroo-*.whl"
+    exit 1
+fi
+export BUCKAROO_WHEEL
+success "Testing wheel: $BUCKAROO_WHEEL"
+
+# Always regenerate: the export embeds the notebook source, so a stale directory
+# would test an old notebook.
+export WASM_NOTEBOOK_DIR="${WASM_NOTEBOOK_DIR:-$ROOT_DIR/packages/buckaroo-js-core/wasm-notebook-output}"
+log_message "Generating WASM HTML from tests/notebooks/marimo_wasm_pw_test.py..."
+rm -rf "$WASM_NOTEBOOK_DIR"
+uv run marimo export html-wasm "$ROOT_DIR/tests/notebooks/marimo_wasm_pw_test.py" -o "$WASM_NOTEBOOK_DIR" --mode run -f || {
+    error "Failed to generate WASM HTML"
+    exit 1
+}
+success "WASM HTML generated"
 
 # ---------- 3. Install npm / playwright deps ----------------------------------------
 
