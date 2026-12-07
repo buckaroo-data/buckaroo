@@ -4,7 +4,10 @@ import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 8765;
-const WASM_DIR = path.resolve(__dirname, '../../docs/extra-html/example_notebooks/buckaroo_simple');
+// scripts/test_playwright_wasm_marimo.sh exports tests/notebooks/marimo_wasm_pw_test.py here
+const WASM_DIR = process.env.WASM_NOTEBOOK_DIR
+  ? path.resolve(process.env.WASM_NOTEBOOK_DIR)
+  : path.resolve(__dirname, 'wasm-notebook-output');
 
 export default defineConfig({
   testDir: './pw-tests',
@@ -19,7 +22,7 @@ export default defineConfig({
     trace: 'on-first-retry',
     ...devices['Desktop Chrome'],
   },
-  // Longer timeout for WASM: Pyodide init + fastparquet WASM compilation can be slow
+  // Longer timeout for WASM: Pyodide init and installing the wheel plus its dependencies can be slow
   timeout: 180_000,
 
   projects: [
