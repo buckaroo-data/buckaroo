@@ -689,15 +689,23 @@ jobs:
         run: bash scripts/test_playwright_wasm_marimo.sh
 
   # ---------------------------------------------------------------------------
-  # Docs — build documentation and check links
+  # Docs — build documentation, check the links a PR adds, and (non-blocking)
+  # check every link
   # ---------------------------------------------------------------------------
 
+  # Blocking: the docs must build, and any link this PR adds to the published
+  # docs must not be dead. A pull_request run is checked out as a merge commit
+  # whose first parent is the base branch, so fetch-depth 2 is enough for
+  # `--base HEAD^1` to see exactly what the PR changes. See
+  # scripts/check_new_links.py for what counts as new and as broken.
   CheckDocs:
-    name: Docs / Build + Check Links
+    name: Docs / Build + Check New Links
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - name: Install uv
         uses: astral-sh/setup-uv@v7
         with:
@@ -706,13 +714,36 @@ jobs:
         with:
           packages: pandoc graphviz
       - name: Install the project
-        run: uv sync --locked --all-extras --dev --group linkcheck
-      - name: Check docs build and links
+        run: uv sync --locked --all-extras --dev
+      - name: Build docs
         run: |
           mkdir -p docs/build/html
+          uv run sphinx-build -T -b html docs/source docs/build
+      - name: Check links added by this PR
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        run: uv run python scripts/check_new_links.py --base HEAD^1
+
+  # Non-blocking: every link in the docs, old and new. Third-party sites go down
+  # or rate-limit the runner (YouTube answers 429), so a failure here says
+  # nothing about the PR. Job-level continue-on-error keeps it from failing the
+  # workflow.
+  CheckAllLinks:
+    name: Docs / Check All Links (non-blocking)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install the project
+        run: uv sync --locked --all-extras --dev --group linkcheck
+      - name: Check all links
+        run: |
           uv run pytest --check-links docs/source/*.rst || uv run pytest --check-links --lf docs/source/*.rst
           uv run pytest --check-links docs/example-notebooks/*.ipynb || uv run pytest --check-links --lf docs/example-notebooks/*.ipynb
-          uv run sphinx-build -T -b html docs/source docs/build
 
   # ---------------------------------------------------------------------------
   # JupyterLab integration tests

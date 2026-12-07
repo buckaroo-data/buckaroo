@@ -50,7 +50,7 @@ def enable(buckaroo_kls=BuckarooInfiniteWidget, debug=False):
         print("""If you see a messages like""")
         print(""""Failed to load model class 'DCEFWidgetModel' from module 'buckaroo'" """)
         print("""restart the jupyter server and try again.""")
-        print("""If you have furter errors, please file a bug report at https://github.com/paddymul/buckaroo""")
+        print("""If you have furter errors, please file a bug report at https://github.com/buckaroo-data/buckaroo""")
         print("-"*80)
         print("buckaroo_mtime", buckaroo_mtime, "server_start_time", server_start_time)
         #note we don't throw an exception here because this is a

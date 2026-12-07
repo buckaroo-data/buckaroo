@@ -48,7 +48,7 @@ def test_histogram_args():
 def test_no_meat():
     """Nearly-constant column with outliers must not error.
     Nearly-constant column with outliers fails to display #264
-    https://github.com/paddymul/buckaroo/issues/264
+    https://github.com/buckaroo-data/buckaroo/issues/264
     """
     df = pd.DataFrame({'no_meat': [1] * 400 + [10, 20, 30, 40, 50]})
     sdf, errs = _process(df)

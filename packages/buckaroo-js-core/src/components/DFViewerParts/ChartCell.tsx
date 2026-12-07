@@ -135,7 +135,7 @@ export const getChartCell = (multiChartCellProps: ChartDisplayerA) => {
         };
 
         // used to prevent duplicate IDs which lead to a nasty bug where patterns aren't applied
-        // https://github.com/paddymul/buckaroo/issues/292
+        // https://github.com/buckaroo-data/buckaroo/issues/292
         const [screenCoords, setScreenCoords] = React.useState<{
             x: number;
             y: number;
