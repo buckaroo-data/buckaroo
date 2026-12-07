@@ -169,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/forbidden":
             status = 403
         elif path == "/flaky":
-            status = 503 if n == 1 else 200
+            status = 503 if n <= 2 else 200  # HEAD and the GET fallback of the first attempt
         elif path == "/no-head":
             status = 405 if head else 200
         elif path == "/redirect-ok":
@@ -260,7 +260,7 @@ def make_repo_with_new_links(tmp_path, links):
     git(tmp_path, "add", ".")
     git(tmp_path, "commit", "-q", "-m", "base")
     git(tmp_path, "switch", "-q", "-c", "pr")
-    (doc / "using.rst").write_text("start\n" + "".join(f"{u}\n" for u in links))
+    (doc / "using.rst").write_text("start\nchanged text\n" + "".join(f"{u}\n" for u in links))
     git(tmp_path, "commit", "-q", "-am", "pr")
 
 
