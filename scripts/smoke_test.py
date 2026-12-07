@@ -13,7 +13,7 @@ import sys
 
 
 def test_base():
-    """Bare `pip install buckaroo` — pandas comes via fastparquet."""
+    """Bare `pip install buckaroo`."""
     import pandas as pd
     from buckaroo.dataflow.dataflow import CustomizableDataflow
     from buckaroo.dataflow.autocleaning import PandasAutocleaning
