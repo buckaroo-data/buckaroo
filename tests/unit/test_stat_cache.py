@@ -489,6 +489,8 @@ class TestStorage:
              id="datetime-fold-1", marks=pytest.mark.xfail(strict=True, reason="#1053: fold=1 never compares equal")),
          pytest.param({}, id="empty-struct",
              marks=pytest.mark.xfail(strict=True, reason="#1053: parquet can't write an empty struct")),
+         pytest.param([{}, {"a": 1}], id="list-with-empty-struct"),
+         pytest.param({"a": {}}, id="struct-of-empty-struct"),
          pytest.param(np.datetime64(5, "10s"), id="datetime64-10s",
              marks=pytest.mark.xfail(strict=True, reason="#1053: the spec drops the unit's multiplier"))])
     def test_value_round_trips(self, tmp_path, value):
