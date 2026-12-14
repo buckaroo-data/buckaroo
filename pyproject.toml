@@ -150,7 +150,9 @@ marimo = [
     "pandas; python_version >= '3.13'",
     "pandas>=1.5.3; python_version < '3.13'",
     ]
-jupyterlab = ["jupyterlab>=3.6.0"]
+# 3.0 is the first JupyterLab that loads pip-installed (prebuilt) extensions, which anywidget
+# and the ipywidgets manager are; on 2.x no widget renders. TestJupyterLabMinMax checks this floor.
+jupyterlab = ["jupyterlab>=3.0.0"]
 notebook = ["notebook>=7.0.0"]
 packaging_tools = [
     "twine",
