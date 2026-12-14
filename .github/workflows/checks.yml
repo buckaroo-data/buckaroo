@@ -818,3 +818,67 @@ jobs:
           key: playwright-${{ hashFiles('packages/buckaroo-js-core/package.json') }}
       - name: Run JupyterLab Playwright Tests
         run: bash scripts/test_playwright_jupyter.sh --venv-location=".venv"
+
+  TestJupyterLabMinMax:
+    # The oldest and newest JupyterLab buckaroo supports, each with the rest of the stack to match.
+    # min: Python 3.11 with every direct requirement at its floor (as in Min Versions) plus the
+    # jupyterlab and polars extras, so JupyterLab is the jupyterlab extra's floor. max: a fresh
+    # `pip install buckaroo[jupyterlab,polars]` on the newest Python, so everything is the latest release.
+    # If min fails, buckaroo needs a newer JupyterLab: raise that floor so the declared minimum stays true.
+    name: JupyterLab Playwright Tests (${{ matrix.deps }} versions)
+    needs: [BuildWheel]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - deps: min
+            python: "3.11"
+          - deps: max
+            python: "3.14"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: ${{ matrix.python }}
+          prune-cache: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.10.0
+      - name: Setup Node.js with pnpm cache
+        uses: actions/setup-node@v7
+        with:
+          cache: 'pnpm'
+          cache-dependency-path: 'packages/pnpm-lock.yaml'
+      - name: Install pnpm dependencies
+        working-directory: packages
+        run: pnpm install --frozen-lockfile
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: buckaroo-build
+      - name: Install buckaroo with ${{ matrix.deps }} versions
+        # numpy is only transitive on 3.11, so lowest-direct would pair pandas 1.5.3 with numpy 2;
+        # 1.23.2 is pandas 1.5.3's own floor there (see Min Versions).
+        run: |
+          uv venv --python ${{ matrix.python }}
+          if [ "${{ matrix.deps }}" = min ]; then
+            uv pip install --resolution lowest-direct -r pyproject.toml --extra jupyterlab --extra polars "numpy>=1.23.2,<2"
+            uv pip install --no-deps dist/*.whl
+          else
+            uv pip install "$(ls dist/*.whl)[jupyterlab,polars]"
+          fi
+          uv pip list
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('packages/buckaroo-js-core/package.json') }}
+      - name: Run JupyterLab Playwright Tests
+        # Every notebook but xorq's: xorq's floor needs a newer pandas than 1.5.3, and the locked
+        # JupyterLab job covers it.
+        run: bash scripts/test_playwright_jupyter.sh --venv-location=".venv" --notebook=test_buckaroo_widget.ipynb,test_buckaroo_infinite_widget.ipynb,test_polars_widget.ipynb,test_polars_infinite_widget.ipynb,test_dfviewer.ipynb,test_dfviewer_infinite.ipynb,test_polars_dfviewer.ipynb,test_polars_dfviewer_infinite.ipynb,test_infinite_scroll_transcript.ipynb
