@@ -377,6 +377,34 @@ jobs:
         # This matrix hits it most because it pulls polars >= 1.38 + pyo3 0.27.
         run: scripts/run_pytest_tolerant.sh .venv/bin/python -m pytest ./tests/unit -m "not slow" --color=yes --cov anywidget --cov-report xml
 
+  TestPythonMinVersions:
+    # The declared floors on the oldest supported Python: proves `pip install buckaroo` works
+    # in an existing environment that only meets them. Keep the Python in step with requires-python.
+    name: Python / Test (Min Versions) (3.11)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.11"
+          prune-cache: false
+      - name: Install the project with minimum versions
+        # lowest-direct puts every requirement in pyproject.toml (base, plus the server and polars
+        # extras the unit tests import) at its floor. numpy is only transitive on 3.11, so it would
+        # resolve to 2.x, which pandas 1.5.3 cannot import under; 1.23.2 is pandas 1.5.3's own
+        # floor on 3.11. Test tools get explicit floors, or lowest-direct picks ancient releases.
+        run: |
+          uv venv --python 3.11
+          uv pip install --resolution lowest-direct -r pyproject.toml --extra server --extra polars "numpy>=1.23.2,<2" "pytest>=8" "hypothesis>=6.88.1" "pydantic>=2.5.2"
+          uv pip install --no-deps -e .
+          uv pip list
+      - name: Run tests
+        # One old dependency breaking a module import should not hide the rest of the run.
+        run: scripts/run_pytest_tolerant.sh .venv/bin/python -m pytest ./tests/unit -m "not slow" --color=yes --continue-on-collection-errors
+
   TestPythonWindows:
     name: Python / Test (Windows)
     runs-on: windows-2025
