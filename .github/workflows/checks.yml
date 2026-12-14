@@ -688,15 +688,19 @@ jobs:
       - name: Run WASM Marimo Playwright Tests
         run: bash scripts/test_playwright_wasm_marimo.sh
 
-  TestWASMMarimoLatest:
-    # The newest marimo on PyPI, since marimo users keep it current. The marimo version picks the
-    # Pyodide version, and so the Python, pandas, pyarrow and numpy micropip resolves buckaroo against.
-    name: WASM Marimo Playwright Tests (latest marimo)
+  TestWASMMarimoMinMax:
+    # The oldest and newest marimo buckaroo supports in WASM. The marimo version picks the Pyodide
+    # version, and so the Python, pandas, pyarrow and numpy micropip resolves buckaroo against.
+    # min is the marimo extra's floor in pyproject.toml; max is the newest marimo on PyPI.
+    # If min fails, buckaroo needs a newer marimo: raise that floor so the declared minimum stays true.
+    name: WASM Marimo Playwright Tests (${{ matrix.marimo }} marimo)
     needs: [BuildWheel]
     runs-on: ubuntu-24.04
     timeout-minutes: 6
-    env:
-      MARIMO_SPEC: marimo@latest
+    strategy:
+      fail-fast: false
+      matrix:
+        marimo: [min, max]
     steps:
       - uses: actions/checkout@v7
       - name: Install uv
@@ -726,6 +730,14 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ hashFiles('packages/buckaroo-js-core/package.json') }}
+      - name: Pick the marimo version
+        run: |
+          if [ "${{ matrix.marimo }}" = min ]; then
+            spec=$(uv run --no-project python -c "import tomllib; print(next(r for r in tomllib.load(open('pyproject.toml', 'rb'))['project']['optional-dependencies']['marimo'] if r.startswith('marimo>=')).replace('>=', '=='))")
+          else
+            spec="marimo@latest"
+          fi
+          echo "MARIMO_SPEC=$spec" | tee -a "$GITHUB_ENV"
       - name: Run WASM Marimo Playwright Tests
         run: bash scripts/test_playwright_wasm_marimo.sh
 
