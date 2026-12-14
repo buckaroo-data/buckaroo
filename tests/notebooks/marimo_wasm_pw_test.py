@@ -24,8 +24,9 @@ async def _():
     import numpy as np
     import pyarrow as pa
 
-    print("PYODIDE_VERSIONS", sys.version.split()[0], "pandas", pd.__version__, "pyarrow", pa.__version__, "numpy",
-        np.__version__)
+    # One string: marimo's browser console relay drops all but the first argument of a print.
+    print(f"PYODIDE_VERSIONS python {sys.version.split()[0]} pandas {pd.__version__} pyarrow {pa.__version__} "
+        f"numpy {np.__version__}")
 
     import buckaroo
     from buckaroo import BuckarooInfiniteWidget, BuckarooWidget

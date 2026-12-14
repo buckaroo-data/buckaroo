@@ -688,6 +688,58 @@ jobs:
       - name: Run WASM Marimo Playwright Tests
         run: bash scripts/test_playwright_wasm_marimo.sh
 
+  TestWASMMarimoMinMax:
+    # The oldest and newest marimo buckaroo supports in WASM. The marimo version picks the Pyodide
+    # version, and so the Python, pandas, pyarrow and numpy micropip resolves buckaroo against.
+    # min is the marimo extra's floor in pyproject.toml; max is the newest marimo on PyPI.
+    name: WASM Marimo Playwright Tests (${{ matrix.marimo }} marimo)
+    needs: [BuildWheel]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        marimo: [min, max]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.13"
+          prune-cache: false
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9.10.0
+      - name: Setup Node.js with pnpm cache
+        uses: actions/setup-node@v7
+        with:
+          cache: 'pnpm'
+          cache-dependency-path: 'packages/pnpm-lock.yaml'
+      - name: Install pnpm dependencies
+        working-directory: packages
+        run: pnpm install --frozen-lockfile
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: buckaroo-build
+      - name: Cache Playwright browsers
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('packages/buckaroo-js-core/package.json') }}
+      - name: Pick the marimo version
+        run: |
+          if [ "${{ matrix.marimo }}" = min ]; then
+            spec=$(uv run --no-project python -c "import tomllib; print(next(r for r in tomllib.load(open('pyproject.toml', 'rb'))['project']['optional-dependencies']['marimo'] if r.startswith('marimo>=')).replace('>=', '=='))")
+          else
+            spec="marimo@latest"
+          fi
+          echo "MARIMO_SPEC=$spec" | tee -a "$GITHUB_ENV"
+      - name: Run WASM Marimo Playwright Tests
+        run: bash scripts/test_playwright_wasm_marimo.sh
+
   # ---------------------------------------------------------------------------
   # Docs — build documentation, check the links a PR adds, and (non-blocking)
   # check every link
