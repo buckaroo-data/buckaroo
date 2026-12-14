@@ -2,6 +2,7 @@
 import inspect
 import platform
 import sys
+import warnings
 from ._version import __version__
 from .buckaroo_widget import BuckarooWidget, BuckarooInfiniteWidget, AutocleaningBuckaroo
 from .dataflow.widget_extension_utils import DFViewer
@@ -13,6 +14,9 @@ try:
 except ImportError:
     # file_cache requires polars; make these available only when polars is installed
     pass
+except Exception as e:
+    # Any other failure costs only the file cache: `import buckaroo` must never raise.
+    warnings.warn(f"buckaroo's file cache is unavailable: {e!r}")
 
 
 
@@ -22,7 +26,7 @@ def is_notebook_compatible():
         try:
             import notebook
             return notebook.version_info[0] >= 6
-        except:
+        except Exception:
             pass
         return False
     else:
@@ -126,7 +130,7 @@ try:
     except ImportError:
         #if polars is installed, make read available as a base import
         pass
-except:
+except Exception:
     print("error enabling buckaroo as default display formatter for dataframes (ignore message during testing/builds")
 finally:
     has_initted = True

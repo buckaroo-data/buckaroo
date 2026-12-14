@@ -1,3 +1,7 @@
+import subprocess
+import sys
+import textwrap
+
 import pytest
 import pandas as pd
 from IPython.display import display
@@ -437,3 +441,40 @@ def test_get_story_config():
     bw.get_story_config(test_name="basic_widget_test")
     #fix this when there is more debugging done
     #assert bw.get_story_config(test_name="basic_widget_test") == ""
+
+
+# `import buckaroo` must never raise, and a DataFrame must still display, when an optional part of buckaroo
+# breaks at import. Each case runs in a fresh interpreter, since buckaroo is already imported here.
+_IMPORT_BREAKAGES = {
+    # marimo's Pyodide (WASM) multiprocessing shim raises for every start method but spawn.
+    'mp_context_raises': """
+        import multiprocessing
+        _get_context = multiprocessing.get_context
+        def _wasm_get_context(method=None):
+            if method != 'spawn':
+                raise ValueError("WASM multiprocessing shim only supports 'spawn'")
+            return _get_context(method)
+        multiprocessing.get_context = _wasm_get_context
+        """,
+    # The file cache failing with anything other than ImportError.
+    'file_cache_raises': """
+        import importlib.abc
+        class _Broken(importlib.abc.MetaPathFinder):
+            def find_spec(self, name, path, target=None):
+                if name == 'buckaroo.file_cache':
+                    raise RuntimeError('file_cache broke')
+        sys.meta_path.insert(0, _Broken())
+        """,
+}
+
+
+@pytest.mark.parametrize('breakage', _IMPORT_BREAKAGES.values(), ids=_IMPORT_BREAKAGES.keys())
+def test_import_and_display_survive_a_broken_optional_part(breakage):
+    script = "import sys\n" + textwrap.dedent(breakage) + textwrap.dedent("""
+        import pandas as pd
+        import buckaroo
+        bw = buckaroo.BuckarooWidget(pd.DataFrame({'a': [1, 2, 3]}))
+        assert len(bw.df_data_dict['main']) == 3, bw.df_data_dict['main']
+        """)
+    result = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr

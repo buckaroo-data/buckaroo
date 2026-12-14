@@ -9,6 +9,10 @@
 # Usage:
 #   bash scripts/test_playwright_wasm_marimo.sh            # uses dist/buckaroo-*.whl
 #   BUCKAROO_WHEEL=/path/to/buckaroo-X-py3-none-any.whl bash scripts/test_playwright_wasm_marimo.sh
+#   MARIMO_SPEC="marimo==0.19.7" bash scripts/test_playwright_wasm_marimo.sh   # or "marimo@latest"
+#
+# MARIMO_SPEC exports the notebook with that marimo instead of the locked one. The marimo
+# version picks the Pyodide version, and so the packages micropip resolves buckaroo against.
 set -e
 
 cd "$(dirname "$0")/.."
@@ -41,8 +45,13 @@ echo "Starting WASM Marimo Playwright Tests"
 
 # ---------- 1. Verify marimo is available -----------------------------------------
 
+if [ -n "${MARIMO_SPEC:-}" ]; then
+    MARIMO=(uvx --from "$MARIMO_SPEC" marimo)
+else
+    MARIMO=(uv run marimo)
+fi
 log_message "Checking marimo is installed..."
-uv run marimo --version || {
+"${MARIMO[@]}" --version || {
     error "marimo not found. Install with: uv pip install marimo"
     exit 1
 }
@@ -66,7 +75,7 @@ success "Testing wheel: $BUCKAROO_WHEEL"
 export WASM_NOTEBOOK_DIR="${WASM_NOTEBOOK_DIR:-$ROOT_DIR/packages/buckaroo-js-core/wasm-notebook-output}"
 log_message "Generating WASM HTML from tests/notebooks/marimo_wasm_pw_test.py..."
 rm -rf "$WASM_NOTEBOOK_DIR"
-uv run marimo export html-wasm "$ROOT_DIR/tests/notebooks/marimo_wasm_pw_test.py" -o "$WASM_NOTEBOOK_DIR" --mode run -f || {
+"${MARIMO[@]}" export html-wasm "$ROOT_DIR/tests/notebooks/marimo_wasm_pw_test.py" -o "$WASM_NOTEBOOK_DIR" --mode run -f || {
     error "Failed to generate WASM HTML"
     exit 1
 }
