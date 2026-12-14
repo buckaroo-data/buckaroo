@@ -2,6 +2,7 @@ import pandas as pd
 import re
 from buckaroo.jlisp.lisp_utils import s
 from buckaroo.customizations.pandas_commands import (Command)
+from buckaroo.pd_compatability import int_parse
 
 class IntParse(Command):
     command_default = [s('regular_int_parse'), s('df'), "col"]
@@ -25,8 +26,7 @@ class StripIntParse(Command):
         _digits_and_period = re.compile(r'[^\d\.]')
         _ser = df[col]
         _reg_parse = _ser.apply(pd.to_numeric, errors='coerce')
-        _strip_parse = _ser.astype('string').str.replace(_digits_and_period, "", regex=True).apply(pd.to_numeric,
-            errors='coerce', dtype_backend='pyarrow')
+        _strip_parse = _ser.astype('string').str.replace(_digits_and_period, "", regex=True).apply(int_parse)
         _combined = _reg_parse.fillna(_strip_parse)
         df[col] = _combined.astype('Int64')
         return df

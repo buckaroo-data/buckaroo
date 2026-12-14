@@ -50,11 +50,15 @@ def _distinct_finite(values) -> int:
     return len({v for v in values if v is not None and math.isfinite(v)})
 
 
+# DDD frames built from types pandas<2 doesn't have (non-nanosecond datetimes), so no pandas<2 user can hold them.
+_PANDAS_2_ONLY_DDD = {'df_with_far_future_fixed_offset_timestamps'} if int(pd.__version__[0]) < 2 else set()
+
+
 @functools.lru_cache(maxsize=None)
 def _ddd_float_columns_with_infinities() -> tuple:
     columns = []
     for name, fn in inspect.getmembers(ddd_library, inspect.isfunction):
-        if fn.__module__ != ddd_library.__name__ or name.startswith('_'):
+        if fn.__module__ != ddd_library.__name__ or name.startswith('_') or name in _PANDAS_2_ONLY_DDD:
             continue
         df = fn()
         if isinstance(df, pd.DataFrame) and not isinstance(df.columns, pd.MultiIndex):
