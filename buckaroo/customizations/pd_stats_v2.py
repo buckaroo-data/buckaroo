@@ -34,9 +34,7 @@ from buckaroo.auto_clean.heuristic_lang import get_top_score
 from buckaroo.customizations.analysis import get_mode, _has_unhashable_values
 from buckaroo.customizations.histogram import (categorical_histogram, numeric_histogram)
 from buckaroo.customizations.pd_fracs import (regular_int_parse_frac as _regular_int_parse_frac, strip_int_parse_frac as _strip_int_parse_frac, str_bool_frac as _str_bool_frac, us_dates_frac as _us_dates_frac)
-
-# dtype_backend is a pandas 2.0 keyword; pandas 1.x returns numpy dtypes instead.
-_PYARROW_BACKEND = {'dtype_backend': 'pyarrow'} if int(pd.__version__[0]) >= 2 else {}
+from buckaroo.pd_compatability import int_parse
 
 
 # ============================================================
@@ -258,7 +256,7 @@ PdCleaningResult = TypedDict('PdCleaningResult', {'int_parse_fail': float, 'int_
 def pd_cleaning_stats(value_counts: pd.Series, length: int) -> PdCleaningResult:
     """Compute int parsing stats for cleaning."""
     vc = value_counts
-    coerced_ser = pd.to_numeric(vc.index.values, errors='coerce', downcast='integer', **_PYARROW_BACKEND)
+    coerced_ser = int_parse(vc.index.values)
     nan_sum = (pd.Series(coerced_ser).isna() * 1 * vc.values).sum()
     return {'int_parse_fail': nan_sum / length, 'int_parse': (length - nan_sum) / length}
 
