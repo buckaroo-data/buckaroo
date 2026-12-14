@@ -373,7 +373,7 @@ requires-dist = [
     { name = "hypothesis", marker = "extra == 'dev'", specifier = ">=6.88.1" },
     { name = "hypothesis", marker = "extra == 'test'", specifier = ">=6.88.1" },
     { name = "jupyterlab", marker = "extra == 'dev'", specifier = ">=4.2.5" },
-    { name = "jupyterlab", marker = "extra == 'jupyterlab'", specifier = ">=3.6.0" },
+    { name = "jupyterlab", marker = "extra == 'jupyterlab'", specifier = ">=3.0.0" },
     { name = "libcst", marker = "extra == 'dev'", specifier = ">=1.4.0" },
     { name = "marimo", marker = "extra == 'dev'", specifier = ">=0.19.7" },
     { name = "marimo", marker = "extra == 'marimo'", specifier = ">=0.19.7" },
