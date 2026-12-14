@@ -3,6 +3,9 @@ import re
 from buckaroo.jlisp.lisp_utils import s
 from buckaroo.customizations.pandas_commands import (Command)
 
+# dtype_backend is a pandas 2.0 keyword; pandas 1.x returns numpy dtypes instead.
+_PYARROW_BACKEND = {'dtype_backend': 'pyarrow'} if int(pd.__version__[0]) >= 2 else {}
+
 class IntParse(Command):
     command_default = [s('regular_int_parse'), s('df'), "col"]
     command_pattern = []
@@ -26,7 +29,7 @@ class StripIntParse(Command):
         _ser = df[col]
         _reg_parse = _ser.apply(pd.to_numeric, errors='coerce')
         _strip_parse = _ser.astype('string').str.replace(_digits_and_period, "", regex=True).apply(pd.to_numeric,
-            errors='coerce', dtype_backend='pyarrow')
+            errors='coerce', **_PYARROW_BACKEND)
         _combined = _reg_parse.fillna(_strip_parse)
         df[col] = _combined.astype('Int64')
         return df
