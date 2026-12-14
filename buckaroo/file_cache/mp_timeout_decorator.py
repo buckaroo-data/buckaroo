@@ -143,10 +143,12 @@ def _execute_and_report_fork(func, args, kwargs, queue) -> None:
         except Exception:
             pass
 
-if sys.platform == "win32":
-    ctx = multiprocessing.get_context("spawn")
-else:
-    ctx = multiprocessing.get_context("forkserver")
+def _mp_context():
+    # Looked up per call, not at import: marimo's WASM (Pyodide) runtime raises on
+    # get_context("forkserver"), and `import buckaroo` has to work there.
+    return multiprocessing.get_context("spawn" if sys.platform == "win32" else "forkserver")
+
+
 def mp_timeout(timeout_secs: float):
 
     def inner_timeout(f):
@@ -154,6 +156,7 @@ def mp_timeout(timeout_secs: float):
         # is still running, raise TimeoutException. If the worker exits without delivering
         # a result (non-zero exit or dies before queue message), raise ExecutionFailed.
         def actual_func(*args, **kwargs):
+            ctx = _mp_context()
             result_queue = ctx.Queue(maxsize=1)
             use_fork_path = ctx.get_start_method() == "fork"
             if use_fork_path:
