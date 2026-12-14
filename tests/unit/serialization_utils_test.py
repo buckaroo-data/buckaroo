@@ -18,6 +18,12 @@ dt_index_series_with_tz = pd.Series(pd.to_datetime(dt_strs).tz_convert('UTC'))
 dt_index = pd.DatetimeIndex(pd.to_datetime(dt_strs))
 dt_index_with_tz = pd.DatetimeIndex(pd.to_datetime(dt_strs).tz_convert('UTC'))
 
+# pandas<2 parses a string offset to pytz.FixedOffset, which serializes, so is_ser_dt_safe rightly calls it
+# safe there; these expectations are pandas 2's, where it's a datetime.timezone that to_json can't handle.
+pandas_2_tz = pytest.mark.skipif(int(pd.__version__[0]) < 2, reason="pandas<2 serializes fixed offsets")
+
+
+@pandas_2_tz
 def test_is_col_dt_safe():
     # it works for non dt series
     assert is_ser_dt_safe(pd.Series(dt_strs)) is True
@@ -31,6 +37,7 @@ def test_is_col_dt_safe():
     assert is_ser_dt_safe(dt_index) is False
     assert is_ser_dt_safe(dt_index_with_tz) is True
 
+@pandas_2_tz
 def test_is_dataframe_datetime_safe():
     assert is_dataframe_datetime_safe(pd.DataFrame({'a':dt_strs})) is True
     assert is_dataframe_datetime_safe(pd.DataFrame({'a':dt_series})) is True
