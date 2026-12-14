@@ -4,10 +4,11 @@ import subprocess
 import sys
 
 import pandas as pd
-import pandera.pandas as pa
 import pytest
-from pandera import Column, Check
-from buckaroo.contrib.buckaroo_pandera import BuckarooPandera
+
+pa = pytest.importorskip("pandera.pandas")  # an optional integration, not a buckaroo dependency
+from pandera import Column, Check  # noqa: E402
+from buckaroo.contrib.buckaroo_pandera import BuckarooPandera  # noqa: E402
 
 
 def test_buckaroo_pandera():

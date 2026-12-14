@@ -94,7 +94,9 @@ server = [
 # of [server]; only the polars wheels are extra.
 polars = [
     "buckaroo[server]",
-    "polars>=1.24.0",
+    # 1.31 is the first polars that pickles `.name.map(<python fn>)`, which the stat expressions
+    # use and MultiprocessingExecutor sends to its workers; on 1.30 every column fails.
+    "polars>=1.31.0",
     "polars[timezone]",
     "pl-series-hash==0.2.1",
 ]

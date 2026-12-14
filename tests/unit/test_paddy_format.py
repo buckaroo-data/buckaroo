@@ -15,6 +15,7 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
+pytest.importorskip("libcst")  # a dev tool, not a buckaroo dependency
 
 from paddy_format import paddy_format  # noqa: E402
 
