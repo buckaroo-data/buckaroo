@@ -3,6 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from buckaroo.customizations.pd_stats_v2 import base_summary_stats, histogram_series, histogram
+from buckaroo.pd_compatability import PANDAS_MAJOR
 from buckaroo.pluggable_analysis_framework.utils import PERVERSE_DF
 
 def without(dct, *keys):
@@ -56,6 +57,15 @@ def test_datetime_mode(null):
         assert tz_mode == jan2.tz_localize('America/New_York')
         assert str(tz_mode.tz) == 'America/New_York'
     assert np.isnan(base_summary_stats(pd.Series([null, null], dtype='datetime64[ns]'))['mode'])
+
+@pytest.mark.parametrize('null', [None, np.nan, pd.NaT, pytest.param(pd.NA, marks=pytest.mark.skipif(
+    PANDAS_MAJOR < 2, reason="pandas 1 won't put pd.NA in a timedelta column"))], ids=['None', 'nan', 'NaT', 'NA'])
+def test_timedelta_mode(null):
+    day, hour = pd.Timedelta(days=1), pd.Timedelta(hours=1)
+    # nulls never count toward the mode, even when they outnumber every duration
+    for vals in ([day, day, hour, null], [day, null, null, null]):
+        assert base_summary_stats(pd.Series(vals, dtype='timedelta64[ns]'))['mode'] == day
+    assert np.isnan(base_summary_stats(pd.Series([null, null], dtype='timedelta64[ns]'))['mode'])
 
 def test_unhashable_value_counts_empty():
     # value_counts on a list/dict/set-typed Series is meaningless (each row is
