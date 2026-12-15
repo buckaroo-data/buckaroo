@@ -167,6 +167,7 @@ def test_coerce_series_string():
     ser = pd.Series([1, 2, None, 'abc'])
     result = coerce_series(ser, 'string')
     assert result.dtype == 'string'
+    assert result.isna().tolist() == [False, False, True, False]
 
 
 def test_coerce_series_unknown_type():

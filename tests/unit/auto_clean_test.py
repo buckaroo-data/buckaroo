@@ -133,3 +133,7 @@ def test_coerce_series():
     assert_series_equal(
         ac.coerce_series(pd.Series(['a', 2.0, 3.1, None, NA]), 'float'),
         pd.Series([nan, 2, 3.1, nan, nan], dtype='float'))
+
+    assert_series_equal(
+        ac.coerce_series(pd.Series(['a', 2, None, NA]), 'string'),
+        pd.Series(['a', '2', NA, NA], dtype='string'))
