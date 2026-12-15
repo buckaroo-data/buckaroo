@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { Page } from '@playwright/test';
+import { waitForKernelConnected } from './jupyter-helpers';
 
 const JUPYTER_BASE_URL = 'http://localhost:8889';
 const JUPYTER_TOKEN = 'test-token-12345';
@@ -12,7 +13,7 @@ async function waitForAgGrid(page: Page, timeout = 5000) {
 }
 
 test.describe('Infinite Scroll Transcript Recording', () => {
-  test('should record transcript events when scrolling triggers data fetch', async ({ page }) => {
+  test('should record transcript events when scrolling triggers data fetch', async ({ page, request }) => {
     // Capture console messages to debug hyparquet parsing and transcript recording
     const consoleMessages: string[] = [];
     page.on('console', (msg) => {
@@ -33,6 +34,7 @@ test.describe('Infinite Scroll Transcript Recording', () => {
     await page.waitForLoadState('domcontentloaded', { timeout: DEFAULT_TIMEOUT });
     await page.locator('.jp-Notebook').first().waitFor({ state: 'attached', timeout: DEFAULT_TIMEOUT });
     console.log('✅ Notebook loaded');
+    await waitForKernelConnected(request, JUPYTER_BASE_URL, JUPYTER_TOKEN, notebookName);
 
     // Execute the cell
     console.log('▶️ Executing widget code...');
@@ -321,13 +323,14 @@ test.describe('Infinite Scroll Transcript Recording', () => {
     console.log('🎉 SUCCESS: Infinite scroll transcript test complete!');
   });
 
-  test('should verify data at specific scroll positions', async ({ page }) => {
+  test('should verify data at specific scroll positions', async ({ page, request }) => {
     // This test verifies we can scroll to specific positions and see predictable data
     const notebookName = 'test_infinite_scroll_transcript.ipynb';
     await page.goto(`${JUPYTER_BASE_URL}/lab/tree/${notebookName}?token=${JUPYTER_TOKEN}`, { timeout: NAVIGATION_TIMEOUT });
 
     await page.waitForLoadState('domcontentloaded', { timeout: DEFAULT_TIMEOUT });
     await page.locator('.jp-Notebook').first().waitFor({ state: 'attached', timeout: DEFAULT_TIMEOUT });
+    await waitForKernelConnected(request, JUPYTER_BASE_URL, JUPYTER_TOKEN, notebookName);
 
     // Execute the cell (see the first test for why a real click)
     await page.locator('.jp-Cell .jp-InputPrompt').first().click();

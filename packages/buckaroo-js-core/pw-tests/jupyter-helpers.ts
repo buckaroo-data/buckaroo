@@ -1,9 +1,21 @@
-import { expect, Page } from '@playwright/test';
+import { APIRequestContext, expect, Page } from '@playwright/test';
 
 export async function waitForAgGrid(outputArea: any, timeout = 5000) {
   // Wait for ag-grid to be present and rendered
   await outputArea.locator('.ag-root-wrapper').first().waitFor({ state: 'attached', timeout });
   await outputArea.locator('.ag-cell').first().waitFor({ state: 'attached', timeout });
+}
+
+// A Shift+Enter that lands before the notebook has its kernel session does nothing (Notebook 7 opens a
+// Select Kernel dialog instead), so wait until the page is connected to this notebook's kernel.
+// Not execution_state: jupyter_server 1.x can leave it at 'starting' with the kernel connected.
+export async function waitForKernelConnected(request: APIRequestContext, baseUrl: string, token: string, notebookName: string) {
+  await expect.poll(async () => {
+    const sessions: { path: string; kernel?: { connections?: number } }[] =
+      await (await request.get(`${baseUrl}/api/sessions?token=${token}`)).json();
+    return sessions.some((s) => s.path.endsWith(notebookName) && (s.kernel?.connections ?? 0) > 0);
+  }, { timeout: 20_000 }).toBe(true);
+  console.log('✅ Kernel connected');
 }
 
 // The checks each integration notebook makes once its cell has run, in JupyterLab or classic Notebook:
