@@ -425,9 +425,131 @@ def df_with_arrow_dtypes() -> pd.DataFrame:
         'large_string': arrow(['a', 'b', 'c'], pa.large_string())})
 
 
-"""
-Mkae a duplicate column dataframe
+def _six_rows(**frame_kwargs) -> pd.DataFrame:
+    """int, float and str columns over six rows: the body of the index and column-name frames below."""
+    return pd.DataFrame({'a': np.arange(6), 'b': np.linspace(-1.5, 2.5, 6), 'c': list('xyzxyz')}, **frame_kwargs)
 
+
+# Frames that vary the index. Users hit these through pandas time series (a DatetimeIndex out of resample,
+# read_csv(parse_dates, index_col)), groupby/pivot results and read_sql with an index column.
+
+def df_with_datetime_index() -> pd.DataFrame:
+    """A named DatetimeIndex with a daily freq: what read_csv(index_col=..., parse_dates=True) or resample hands back."""
+    return _six_rows(index=pd.date_range('2024-01-01', periods=6, name='date'))
+
+
+def df_with_tz_aware_datetime_index() -> pd.DataFrame:
+    """A US/Eastern DatetimeIndex stepping across the 2024-03-10 spring-forward transition."""
+    return _six_rows(index=pd.date_range('2024-03-09 12:00', periods=6, freq='12h', tz='US/Eastern'))
+
+
+def df_with_unsorted_duplicate_datetime_index_with_nat() -> pd.DataFrame:
+    """A DatetimeIndex that is unsorted, repeats dates and holds NaT, so it is neither monotonic nor unique."""
+    return _six_rows(index=pd.DatetimeIndex(['2024-01-03', '2024-01-01', '2024-01-03', None, '2024-01-01', '2024-01-02']))
+
+
+def get_multiindex_datetime_level_df() -> pd.DataFrame:
+    """A two-level row index whose outer level is a DatetimeIndex."""
+    return _six_rows(index=pd.MultiIndex.from_product(
+        [pd.date_range('2024-01-01', periods=2), ['x', 'y', 'z']], names=['date', 'k']))
+
+
+def get_multiindex_period_level_df() -> pd.DataFrame:
+    """A two-level row index whose outer level is a PeriodIndex."""
+    return _six_rows(index=pd.MultiIndex.from_product(
+        [pd.period_range('2024-01', periods=2, freq='M'), ['x', 'y', 'z']], names=['month', 'k']))
+
+
+def df_with_period_index() -> pd.DataFrame:
+    """A PeriodIndex, as groupby(df.date.dt.to_period('M')) produces."""
+    return _six_rows(index=pd.period_range('2024-01', periods=6, freq='M', name='month'))
+
+
+def df_with_timedelta_index() -> pd.DataFrame:
+    return _six_rows(index=pd.timedelta_range('1 day', periods=6, name='elapsed'))
+
+
+def df_with_categorical_index() -> pd.DataFrame:
+    """A CategoricalIndex, as groupby on a categorical column produces."""
+    return _six_rows(index=pd.CategoricalIndex(list('abcabc'), name='cat'))
+
+
+def df_with_interval_index() -> pd.DataFrame:
+    """An IntervalIndex, as groupby(pd.cut(...)) produces."""
+    return _six_rows(index=pd.interval_range(0, 6, name='bin'))
+
+
+def df_with_float_index() -> pd.DataFrame:
+    """A float index that does not start at 0, so a slice with integer bounds taken as labels selects no rows."""
+    return _six_rows(index=pd.Index([100.5, 101.5, 102.5, 103.5, 104.5, 105.5], name='x'))
+
+
+def df_with_string_index_with_missing() -> pd.DataFrame:
+    """A string index holding NaN and None."""
+    return _six_rows(index=['a', np.nan, 'c', None, 'e', 'f'])
+
+
+def df_with_nonunique_int_index() -> pd.DataFrame:
+    return _six_rows(index=[1, 1, 2, 2, 3, 3])
+
+
+def df_with_offset_range_index() -> pd.DataFrame:
+    """A RangeIndex that starts at 100 and steps by 5, as a slice of a larger frame keeps."""
+    return _six_rows(index=pd.RangeIndex(100, 130, 5))
+
+
+def df_with_index_name_equal_to_column_name() -> pd.DataFrame:
+    """The index is named 'a' and so is a column: 'a' is then ambiguous to sort_values and reset_index."""
+    return pd.DataFrame({'a': [1, 2, 3], 'b': [4, 5, 6]}, index=pd.Index([4, 5, 6], name='a'))
+
+
+# Frames that vary the column labels.
+
+def df_with_int_column_names() -> pd.DataFrame:
+    """Columns labelled 0, 1, 2, as a frame built from a bare ndarray has."""
+    return pd.DataFrame(np.arange(12).reshape(4, 3), columns=[0, 1, 2])
+
+
+def df_with_mixed_type_column_names() -> pd.DataFrame:
+    """Column labels of int, str, float and tuple type in one Index."""
+    return pd.DataFrame(np.arange(16).reshape(4, 4), columns=[1, 'a', 2.5, (3, 4)])
+
+
+def df_with_none_nan_and_empty_column_names() -> pd.DataFrame:
+    """Column labels that are None, NaN and ''."""
+    return pd.DataFrame(np.arange(12).reshape(4, 3), columns=[None, np.nan, ''])
+
+
+def df_with_datetime_column_names() -> pd.DataFrame:
+    """A DatetimeIndex on the columns axis, as pivot on a date column produces."""
+    return pd.DataFrame(np.arange(12).reshape(4, 3), columns=pd.date_range('2024-01-01', periods=3))
+
+
+def df_with_duplicate_columns() -> pd.DataFrame:
+    """Two columns labelled 'a'. Buckaroo rejects these with a DuplicateColumnsException."""
+    return pd.DataFrame([[1, 2, 3], [4, 5, 6]], columns=['a', 'a', 'b'])
+
+
+# Frames that vary the shape.
+
+# Wide frames (100 and 300+ columns) are not here: the tests that sweep this module run once per column, so a
+# wide frame adds hundreds of cases. They belong in the stress-test datasets.
+
+def df_with_one_row() -> pd.DataFrame:
+    return _six_rows().iloc[:1]
+
+
+def df_with_zero_rows() -> pd.DataFrame:
+    """Columns with dtypes but no rows."""
+    return _six_rows().iloc[:0]
+
+
+def df_with_no_columns() -> pd.DataFrame:
+    """Three rows and no columns."""
+    return pd.DataFrame(index=range(3))
+
+
+"""
   the numeric column dataframe
 
   a dataframe with a column named index
