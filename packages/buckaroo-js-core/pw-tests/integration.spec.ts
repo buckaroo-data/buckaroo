@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { Page } from '@playwright/test';
-import { expectBuckarooGrid } from './jupyter-helpers';
+import { expectBuckarooGrid, waitForKernelConnected } from './jupyter-helpers';
 
 const JUPYTER_BASE_URL = 'http://localhost:8889';
 const JUPYTER_TOKEN = 'test-token-12345';
@@ -102,14 +102,7 @@ test.describe('Buckaroo Widget JupyterLab Integration', () => {
     await page.locator('.jp-Notebook').first().waitFor({ state: 'attached', timeout: DEFAULT_TIMEOUT });
     console.log('✅ Notebook loaded');
 
-    // A Shift+Enter that lands before the notebook has picked its kernel is lost (Notebook 7 opens a
-    // Select Kernel dialog instead), so wait until the page is connected to this notebook's kernel.
-    // Not execution_state: jupyter_server 1.x can leave it at 'starting' with the kernel connected.
-    await expect.poll(async () => {
-      const sessions = await (await request.get(`${JUPYTER_BASE_URL}/api/sessions?token=${JUPYTER_TOKEN}`)).json();
-      return sessions.some((s: any) => s.path.endsWith(notebookName) && s.kernel?.connections > 0);
-    }, { timeout: 20_000 }).toBe(true);
-    console.log('✅ Kernel connected');
+    await waitForKernelConnected(request, JUPYTER_BASE_URL, JUPYTER_TOKEN, notebookName);
 
     // Find and run the first code cell
     console.log(`▶️ Executing widget code from ${notebookName}...`);
