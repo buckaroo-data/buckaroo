@@ -995,3 +995,11 @@ jobs:
       - name: Run Jupyter Notebook Playwright Tests
         # TestJupyterLabMinMax's notebooks less the infinite-scroll transcript, whose spec opens /lab.
         run: bash scripts/test_playwright_jupyter.sh --app=notebook --venv-location=".venv" --notebook=test_buckaroo_widget.ipynb,test_buckaroo_infinite_widget.ipynb,test_polars_widget.ipynb,test_polars_infinite_widget.ipynb,test_dfviewer.ipynb,test_dfviewer_infinite.ipynb,test_polars_dfviewer.ipynb,test_polars_dfviewer_infinite.ipynb
+      - name: Upload Playwright results
+        # error-context.md, a snapshot of the page when a test failed. Each notebook's run replaces
+        # test-results, so this holds the last notebook's.
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: notebook-${{ matrix.deps }}-playwright-results
+          path: packages/buckaroo-js-core/test-results/
