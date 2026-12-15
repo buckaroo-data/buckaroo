@@ -533,6 +533,9 @@ DTYPE_CASES = {
     # From pandas 2, is_string_dtype looks at the categories.
     'category': (pd.CategoricalDtype(STRS), pattern(STRS), expected(
         'category', ['is_categorical'] + (['is_string'] if PANDAS_MAJOR >= 2 else []), 'categorical', STRS, **STR_STATS)),
+    # filtering a frame keeps every category, so a column can list categories none of its rows hold
+    'category_unused': (pd.CategoricalDtype([*STRS, 'z']), pattern(STRS), expected(
+        'category', ['is_categorical'] + (['is_string'] if PANDAS_MAJOR >= 2 else []), 'categorical', STRS, **STR_STATS)),
     'datetime': ('datetime64[ns]', pattern(DAYS), expected('datetime64[ns]', ['is_datetime'], 'datetime', DAYS)),
     'datetime_tz': (f'datetime64[ns, {NY}]', pattern(NY_DAYS), expected(
         f'datetime64[ns, {NY}]', ['is_datetime'], 'datetime', NY_DAYS)),
@@ -589,9 +592,10 @@ class TestDefaultStatsByDtype:
     def test_default_stats(self, dtype, vals, exp):
         assert_stats(pd.Series(vals, dtype=dtype), exp)
 
-    # int64 and bool can't hold a null. An all-null list infers object, and an object column is an object column.
-    @pytest.mark.parametrize('name', ['float64', 'boolean', 'object_str', 'string', 'datetime', 'datetime_tz',
-        'timedelta', 'period', 'interval'])
+    # int64 and bool can't hold a null. With no values, inferred_str and the other object cases are object_str.
+    @pytest.mark.parametrize('name',
+        ['float64', 'boolean', 'object_str', 'string', 'category', 'datetime', 'datetime_tz',
+         'timedelta', 'period', 'interval'])
     def test_all_null(self, name):
         dtype, _, exp = DTYPE_CASES[name]
         assert_stats(pd.Series([None] * 10, dtype=dtype), all_null(exp))
