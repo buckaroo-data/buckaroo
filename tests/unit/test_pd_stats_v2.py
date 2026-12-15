@@ -573,6 +573,8 @@ def _same(actual, exp):
         return isinstance(actual, float) and math.isnan(actual)
     if isinstance(exp, float):
         return actual == pytest.approx(exp)
+    if isinstance(exp, pd.Timestamp):  # == compares instants, so a value moved to UTC would still match
+        return isinstance(actual, pd.Timestamp) and actual == exp and str(actual.tz) == str(exp.tz)
     return bool(actual == exp)
 
 
