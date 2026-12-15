@@ -52,7 +52,8 @@ def _has_unhashable_values(ser):
 
 def get_mode(ser):
     try:
-        if not (pd.api.types.is_numeric_dtype(ser) or pd.api.types.is_datetime64_any_dtype(ser)):
+        if not (pd.api.types.is_numeric_dtype(ser) or pd.api.types.is_datetime64_any_dtype(ser)
+                or pd.api.types.is_timedelta64_dtype(ser)):
             return np.nan
         mode_raw = ser.mode()
         if len(mode_raw) == 0:
