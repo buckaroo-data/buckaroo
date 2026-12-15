@@ -12,7 +12,8 @@ from buckaroo.ddd_library import (get_multiindex_cols_df, get_multiindex_int_col
     get_multiindex_int_names_df)
 from buckaroo.pluggable_analysis_framework.utils import PERVERSE_DF
 from .fixtures import (word_only_df)
-from buckaroo.serialization_utils import (DuplicateColumnsException)
+from buckaroo.serialization_utils import (DuplicateColumnsException, resolve_summary_stats_payload)
+from buckaroo.styling_helpers import inherit_
 from buckaroo.dataflow.styling_core import StylingAnalysis
 
 from buckaroo.customizations.pd_stats_v2 import PD_ANALYSIS_V2
@@ -166,6 +167,18 @@ def test_all_stats_wire_payload_trimmed_to_displayed_keys():
                    'histogram', 'histogram_bins',
                    'non_null_count', 'most_freq'):
         assert needed in wire_stats, needed
+
+
+def test_pinned_mode_row_shows_datetime_mode():
+    """The frontend's datetime displayer parses these strings with ``new Date``."""
+    days = pd.to_datetime(['2024-01-02', '2024-01-02', '2024-03-04', None])
+    df = pd.DataFrame({'naive': days, 'tz': days.tz_localize('America/New_York')})
+    w = BuckarooWidget(df, pinned_rows=[inherit_('mode')])
+    rows = resolve_summary_stats_payload(w.df_data_dict['all_stats'])
+    mode_row = next(r for r in rows if r['index'] == 'mode')
+    assert mode_row['a'] == '2024-01-02 00:00:00'
+    # pandas 3 zones are zoneinfo, which check_and_fix_df converts to UTC: the same instant, written differently
+    assert pd.Timestamp(mode_row['b']) == pd.Timestamp('2024-01-02', tz='America/New_York')
 
 
 def test_non_unique_column_names():

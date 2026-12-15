@@ -44,6 +44,13 @@ def test_unhashable():
     assert     {'length': 2, 'null_count': 0,
         'mode': np.nan, 'min': np.nan, 'max': np.nan} == cleaned_result
 
+def test_datetime_mode():
+    days = pd.Series(pd.to_datetime(['2024-01-02', '2024-01-02', '2024-03-04', None]))
+    assert base_summary_stats(days)['mode'] == pd.Timestamp('2024-01-02')
+    tz_mode = base_summary_stats(days.dt.tz_localize('America/New_York'))['mode']
+    assert tz_mode == pd.Timestamp('2024-01-02', tz='America/New_York')
+    assert str(tz_mode.tz) == 'America/New_York'
+
 def test_unhashable_value_counts_empty():
     # value_counts on a list/dict/set-typed Series is meaningless (each row is
     # effectively unique) and pandas falls back to an O(n^2) pairwise compare.
