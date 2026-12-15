@@ -446,7 +446,7 @@ class TestFullPipeline:
 
 TYPE_FLAGS = ['is_numeric', 'is_integer', 'is_float', 'is_bool', 'is_datetime', 'is_timedelta', 'is_string',
     'is_categorical', 'is_period', 'is_interval', 'is_time', 'is_decimal', 'is_binary']
-# pandas 1 calls every object column a string. pandas 2+ only one whose values are all str, so a single None makes it obj.
+# An object column of str is a string column, nulls or not. Mixed values are a string on pandas 1, obj from pandas 2.
 OBJ_FLAGS, OBJ_TYPE = (['is_string'], 'string') if PANDAS_MAJOR < 2 else ([], 'obj')
 
 NULL = object()  # where a column's nulls go: each test puts one kind of null there
@@ -500,7 +500,7 @@ DELTAS = list(pd.to_timedelta(range(1, 11), unit='D'))
 MONTHS = list(pd.period_range('2024-01', periods=10, freq='M'))
 SPANS = list(pd.interval_range(0.0, 10.0))
 # A list of str becomes pandas 3's str dtype, and object before that
-INFERRED_STR = ('str', ['is_string'], 'string') if PANDAS_MAJOR >= 3 else ('object', OBJ_FLAGS, OBJ_TYPE)
+INFERRED_STR = ('str' if PANDAS_MAJOR >= 3 else 'object', ['is_string'], 'string')
 
 # name: (dtype, values, expected stats). Columns without a longtail to show stay at 10 rows.
 DTYPE_CASES = {
@@ -524,9 +524,9 @@ DTYPE_CASES = {
     'boolean': ('boolean', [True, False, True, True, NULL, True, True, False, True, True], expected(
         'boolean', ['is_numeric', 'is_bool'], 'boolean', **counts(10, 1, 2, 0), **freqs(True, False), mode=True,
         histogram=[{'name': 'True', 'cat_pop': 70.0}, {'name': 'False', 'cat_pop': 20.0}, {'name': 'NA', 'NA': 10.0}])),
-    'object_str': ('object', pattern(STRS), expected('object', OBJ_FLAGS, OBJ_TYPE, STRS, **STR_STATS)),
+    'object_str': ('object', pattern(STRS), expected('object', ['is_string'], 'string', STRS, **STR_STATS)),
     'object_str_every_null': ('object', pattern(STRS, (None, np.nan, pd.NA, pd.NaT)), expected(
-        'object', OBJ_FLAGS, OBJ_TYPE, STRS, **STR_STATS)),
+        'object', ['is_string'], 'string', STRS, **STR_STATS)),
     'string': ('string', pattern(STRS), expected('string', ['is_string'], 'string', STRS, **STR_STATS)),
     'inferred_str': (None, pattern(STRS), expected(*INFERRED_STR, STRS, **STR_STATS)),
     # categories in order of appearance, which is the order value_counts breaks ties in.
