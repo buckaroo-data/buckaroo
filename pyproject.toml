@@ -153,7 +153,10 @@ marimo = [
 # 3.0 is the first JupyterLab that loads pip-installed (prebuilt) extensions, which anywidget
 # and the ipywidgets manager are; on 2.x no widget renders. TestJupyterLabMinMax checks this floor.
 jupyterlab = ["jupyterlab>=3.0.0"]
-notebook = ["notebook>=7.0.0"]
+# 6.5.6 is the oldest Notebook that runs when installed today: earlier releases fail to start, or
+# drop kernel websockets, against the current jupyter_client, traitlets and jupyter_server they get
+# paired with. TestJupyterLabMinMax checks this floor.
+notebook = ["notebook>=6.5.6"]
 packaging_tools = [
     "twine",
     "build"

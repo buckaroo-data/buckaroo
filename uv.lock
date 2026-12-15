@@ -382,7 +382,7 @@ requires-dist = [
     { name = "nbstripout", marker = "extra == 'test'" },
     { name = "nbval", marker = "extra == 'dev'", specifier = ">=0.9" },
     { name = "nbval", marker = "extra == 'test'", specifier = ">=0.9" },
-    { name = "notebook", marker = "extra == 'notebook'", specifier = ">=7.0.0" },
+    { name = "notebook", marker = "extra == 'notebook'", specifier = ">=6.5.6" },
     { name = "numpy", marker = "python_full_version >= '3.13'", specifier = ">=2.2.5" },
     { name = "packaging", marker = "extra == 'test'" },
     { name = "pandas", marker = "python_full_version < '3.13'", specifier = ">=1.5.3" },

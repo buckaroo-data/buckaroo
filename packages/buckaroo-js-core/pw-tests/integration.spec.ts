@@ -1,16 +1,11 @@
 import { test, expect } from '@playwright/test';
 import { Page } from '@playwright/test';
+import { expectBuckarooGrid } from './jupyter-helpers';
 
 const JUPYTER_BASE_URL = 'http://localhost:8889';
 const JUPYTER_TOKEN = 'test-token-12345';
 const DEFAULT_TIMEOUT = 8000; // 8 seconds for most operations
 const NAVIGATION_TIMEOUT = 10000; // 10 seconds max for navigation
-
-async function waitForAgGrid(outputArea: any, timeout = 5000) {
-  // Wait for ag-grid to be present and rendered
-  await outputArea.locator('.ag-root-wrapper').first().waitFor({ state: 'attached', timeout });
-  await outputArea.locator('.ag-cell').first().waitFor({ state: 'attached', timeout });
-}
 
 // Helper function to get cell content by row and column
 async function getCellContent(page: Page, rowIndex: number, colId: string): Promise<string> {
@@ -75,7 +70,7 @@ test.describe('JupyterLab Connection Tests', () => {
 });
 
 test.describe('Buckaroo Widget JupyterLab Integration', () => {
-  test('🎯 Buckaroo widget renders ag-grid in JupyterLab', async ({ page }) => {
+  test('🎯 Buckaroo widget renders ag-grid in JupyterLab', async ({ page, request }) => {
     // Capture console errors and warnings
     const consoleMessages: Array<{ type: string; text: string }> = [];
     page.on('console', (msg) => {
@@ -96,7 +91,9 @@ test.describe('Buckaroo Widget JupyterLab Integration', () => {
     // Navigate directly to the test notebook
     const notebookName = process.env.TEST_NOTEBOOK || 'test_polars_widget.ipynb';
     console.log(`📓 Opening test notebook: ${notebookName}...`);
-    await page.goto(`${JUPYTER_BASE_URL}/lab/tree/${notebookName}?token=${JUPYTER_TOKEN}`, { timeout: NAVIGATION_TIMEOUT });
+    // Notebook 7 serves the same JupyterLab notebook at /notebooks/.
+    const notebookPath = process.env.JUPYTER_NOTEBOOK_PATH || '/lab/tree/';
+    await page.goto(`${JUPYTER_BASE_URL}${notebookPath}${notebookName}?token=${JUPYTER_TOKEN}`, { timeout: NAVIGATION_TIMEOUT });
 
     // Wait for notebook to load
     console.log('⏳ Waiting for notebook to load...');
@@ -105,14 +102,22 @@ test.describe('Buckaroo Widget JupyterLab Integration', () => {
     await page.locator('.jp-Notebook').first().waitFor({ state: 'attached', timeout: DEFAULT_TIMEOUT });
     console.log('✅ Notebook loaded');
 
+    // A Shift+Enter that lands before the notebook has picked its kernel is lost (Notebook 7 opens a
+    // Select Kernel dialog instead), so wait until the page is connected to this notebook's kernel.
+    // Not execution_state: jupyter_server 1.x can leave it at 'starting' with the kernel connected.
+    await expect.poll(async () => {
+      const sessions = await (await request.get(`${JUPYTER_BASE_URL}/api/sessions?token=${JUPYTER_TOKEN}`)).json();
+      return sessions.some((s: any) => s.path.endsWith(notebookName) && s.kernel?.connections > 0);
+    }, { timeout: 20_000 }).toBe(true);
+    console.log('✅ Kernel connected');
+
     // Find and run the first code cell
     console.log(`▶️ Executing widget code from ${notebookName}...`);
     // Wait for notebook to be fully interactive
     await page.waitForLoadState('domcontentloaded', { timeout: DEFAULT_TIMEOUT });
-    // Focus on the notebook and use keyboard shortcut to run cell (Shift+Enter)
-    // Use dispatchEvent to trigger click without visibility requirement
-    await page.locator('.jp-Notebook').first().dispatchEvent('click');
-    await page.waitForTimeout(200);
+    // Click the first cell's prompt, as a user would, so the notebook has focus for Shift+Enter. A
+    // dispatched click event doesn't move focus, and Notebook 7.7 on CI left it on the page root.
+    await page.locator('.jp-Cell .jp-InputPrompt').first().click();
     await page.keyboard.press('Shift+Enter');
 
     // Wait for cell execution to complete
@@ -139,66 +144,6 @@ test.describe('Buckaroo Widget JupyterLab Integration', () => {
     // Wait a moment for widget to render
     await page.waitForTimeout(500);
     
-    // Check for any buckaroo-related elements and ag-grid on the WHOLE PAGE
-    // (widget might be in a different output area than expected)
-    const buckarooElements = await page.locator('[class*="buckaroo"]').count();
-    const agGridElements = await page.locator('.ag-root-wrapper, .ag-row').count();
-    
-    // If we find buckaroo or ag-grid elements, the widget is rendering - proceed
-    if (buckarooElements > 0 || agGridElements > 0) {
-        console.log(`✅ Found ${buckarooElements} buckaroo elements, ${agGridElements} ag-grid elements on page`);
-    } else {
-        // Only fail if we truly can't find any widget elements
-        console.log('❌ Widget failed to appear. No buckaroo or ag-grid elements found.');
-        throw new Error(`Widget failed to render. Found 0 buckaroo elements, 0 ag-grid elements.`);
-    }
-
-    // Wait for ag-grid to render
-    console.log('⏳ Waiting for ag-grid to render...');
-    await waitForAgGrid(page);
-    console.log('✅ ag-grid rendered successfully');
-
-    // Verify the grid structure on the page
-    const rows = page.locator('.ag-row');
-    const rowCount = await rows.count();
-    expect(rowCount).toBeGreaterThan(0);
-
-    const headers = page.locator('.ag-header-cell-text');
-    const headerCount = await headers.count();
-    expect(headerCount).toBeGreaterThan(0);
-
-    const cells = page.locator('.ag-cell');
-    const cellCount = await cells.count();
-    expect(cellCount).toBeGreaterThan(0);
-
-    // Verify expected column headers appear
-    const headerTexts = await headers.allTextContents();
-    expect(headerTexts).toContain('name');
-    expect(headerTexts).toContain('age');
-    expect(headerTexts).toContain('score');
-
-    // Verify data appears in cells
-    const nameCell = page.locator('.ag-cell').filter({ hasText: 'Alice' });
-    const ageCell = page.locator('.ag-cell').filter({ hasText: '25' });
-    const scoreCell = page.locator('.ag-cell').filter({ hasText: '85.5' });
-
-    await expect(nameCell).toBeVisible();
-    await expect(ageCell).toBeVisible();
-    await expect(scoreCell).toBeVisible();
-
-    // Summary stats histograms render in pinned rows for full Buckaroo widgets,
-    // but not for DFViewer which skips the analysis pipeline.
-    const isDFViewer = notebookName.includes('dfviewer');
-    if (!isDFViewer) {
-      const histograms = page.locator('.histogram-component');
-      await expect(histograms.first()).toBeVisible({ timeout: 10_000 });
-      expect(await histograms.count()).toBeGreaterThan(0);
-      console.log(`✅ Found ${await histograms.count()} histogram(s)`);
-    } else {
-      console.log(`⏭️ Skipping histogram check for DFViewer notebook: ${notebookName}`);
-    }
-
-    console.log(`🎉 SUCCESS: Widget from ${notebookName} rendered ag-grid with ${rowCount} rows, ${headerCount} columns, and ${cellCount} cells`);
-    console.log('📊 Verified data: Alice (age 25, score 85.5)');
+    await expectBuckarooGrid(page, notebookName);
   });
 });

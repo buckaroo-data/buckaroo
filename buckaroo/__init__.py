@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 import inspect
 import platform
+import re
 import sys
 import warnings
 from ._version import __version__
@@ -25,7 +26,9 @@ def is_notebook_compatible():
     if jupyter_env == "jupyter-notebook":
         try:
             import notebook
-            return notebook.version_info[0] >= 6
+            # __version__, not version_info: Notebook 7.0.x has no version_info. The floor is the
+            # notebook extra's.
+            return tuple(int(n) for n in re.findall(r'\d+', notebook.__version__)[:3]) >= (6, 5, 6)
         except Exception:
             pass
         return False
@@ -35,7 +38,7 @@ def is_notebook_compatible():
 def warn_on_incompatible():
     if not is_notebook_compatible():
         import notebook
-        print("Buckaroo is compatible with jupyter notebook > 6, or jupyterlab >=3.0")
+        print("Buckaroo is compatible with jupyter notebook >=6.5.6, or jupyterlab >=3.0")
         print("You seem to be executing this in jupyter notebook version %r" % str(notebook.__version__))
         print("You can upgrade to notebook 7 by running 'pip install --upgrade notebook'")
         print("Or you can try running jupyter lab with 'jupyter lab'")

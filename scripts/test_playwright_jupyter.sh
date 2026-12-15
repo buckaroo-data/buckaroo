@@ -38,6 +38,8 @@ warning() {
 USE_LOCAL_VENV=false
 VENV_LOCATION=""
 NOTEBOOK=""
+# lab (JupyterLab) or notebook (Jupyter Notebook: the classic frontend on 6.x, JupyterLab-based on 7+)
+APP="lab"
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -60,6 +62,10 @@ while [[ $# -gt 0 ]]; do
         --notebook)
             NOTEBOOK="$2"
             shift 2
+            ;;
+        --app=*)
+            APP="${1#*=}"
+            shift
             ;;
         *)
             # Unknown option, skip it (might be for future use)
@@ -260,15 +266,20 @@ start_jupyter() {
 
     export JUPYTER_TOKEN="test-token-12345"
     
-    # Start JupyterLab with clean workspace
-    python -m jupyter lab --no-browser --port=8889 --ServerApp.token=$JUPYTER_TOKEN --ServerApp.allow_origin='*' --ServerApp.disable_check_xsrf=True &
+    # Start JupyterLab with clean workspace. Classic Notebook 6 runs on its own server, configured
+    # through NotebookApp instead of ServerApp.
+    if [ "$CLASSIC_NOTEBOOK" = true ]; then
+        python -m jupyter notebook --no-browser --port=8889 --NotebookApp.token=$JUPYTER_TOKEN --NotebookApp.allow_origin='*' --NotebookApp.disable_check_xsrf=True &
+    else
+        python -m jupyter $APP --no-browser --port=8889 --ServerApp.token=$JUPYTER_TOKEN --ServerApp.allow_origin='*' --ServerApp.disable_check_xsrf=True &
+    fi
     JUPYTER_PID=$!
     log_message "JupyterLab started with PID: $JUPYTER_PID"
 
     # Wait for JupyterLab to be ready
     MAX_WAIT=30
     COUNTER=0
-    while ! curl -s -f http://localhost:8889/lab?token=$JUPYTER_TOKEN > /dev/null 2>&1; do
+    while ! curl -s -f http://localhost:8889/api/status?token=$JUPYTER_TOKEN > /dev/null 2>&1; do
         if [ $COUNTER -ge $MAX_WAIT ]; then
             error "JupyterLab failed to start within $MAX_WAIT seconds"
             return 1
@@ -353,6 +364,17 @@ TOTAL_NOTEBOOKS=${#NOTEBOOKS[@]}
 
 # Start JupyterLab once for all tests
 cd "$ROOT_DIR"
+# Notebook 7 serves JupyterLab's notebook UI at /notebooks/, so integration.spec.ts drives it; 6.x is
+# the classic frontend, with its own spec.
+CLASSIC_NOTEBOOK=false
+if [ "$APP" = notebook ]; then
+    if python -c "import notebook, sys; sys.exit(int(notebook.__version__.split('.')[0]) >= 7)"; then
+        CLASSIC_NOTEBOOK=true
+    else
+        export JUPYTER_NOTEBOOK_PATH=/notebooks/
+    fi
+fi
+
 start_jupyter
 
 # Test each notebook individually (more reliable for CI)
@@ -389,6 +411,9 @@ for notebook in "${NOTEBOOKS[@]}"; do
     elif [[ "$notebook" == "test_xorq_infinite_scroll.ipynb" ]]; then
         PW_TEST_FILE="pw-tests/xorq-infinite-scroll.spec.ts"
         PW_TIMEOUT=60000
+    elif [ "$CLASSIC_NOTEBOOK" = true ]; then
+        PW_TEST_FILE="pw-tests/integration-classic-notebook.spec.ts"
+        PW_TIMEOUT=30000
     else
         PW_TEST_FILE="pw-tests/integration.spec.ts"
         PW_TIMEOUT=30000

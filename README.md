@@ -55,7 +55,7 @@ Claude will call the `view_data` tool, which opens the file in Buckaroo's intera
 Buckaroo works in the following notebook environments:
 
 - `jupyter lab` (version >=3.0)
-- `jupyter notebook` (version >=7.0)
+- `jupyter notebook` (version >=6.5.6)
 - [Marimo](https://marimo.io/p/@paddy-mullen/buckaroo-full-tour)
 - `VS Code notebooks` (with extra install)
 - [Jupyter Lite](https://paddymul.github.io/buckaroo-examples/lab/index.html)
