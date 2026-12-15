@@ -118,8 +118,10 @@ def base_summary_stats(ser: RawSeries) -> BaseSummaryResult:
     Zero counts are dropped from value_counts, so distinct_count and most_freq..5th_freq count only the
     categories present in the column, not every category its dtype lists."""
     length = len(ser)
-    is_numeric = pd.api.types.is_numeric_dtype(ser)
-    is_bool = pd.api.types.is_bool_dtype(ser)
+    # numbers, dates, durations and periods have a smallest and a largest value
+    has_min_max = ((pd.api.types.is_numeric_dtype(ser) and not pd.api.types.is_bool_dtype(ser))
+        or pd.api.types.is_datetime64_any_dtype(ser) or pd.api.types.is_timedelta64_dtype(ser)
+        or isinstance(ser.dtype, pd.PeriodDtype))
 
     # value_counts on list/dict/set-typed Series is meaningless and falls back to
     # an O(n^2) pairwise compare; short-circuit to an empty Series (#843).
@@ -132,7 +134,7 @@ def base_summary_stats(ser: RawSeries) -> BaseSummaryResult:
     base = {'length': length, 'null_count': int(ser.isna().sum()), 'value_counts': value_counts,
         'mode': get_mode(ser), 'min': np.nan, 'max': np.nan}
 
-    if is_numeric and not is_bool and base['null_count'] < length:
+    if has_min_max and base['null_count'] < length:
         base['min'] = ser.dropna().min()
         base['max'] = ser.dropna().max()
 
