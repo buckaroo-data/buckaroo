@@ -75,8 +75,8 @@ dev = [
     "watchfiles",
     "graphviz>=0.20.1",
     "toml",
-    "mistune<3.1",
-    "pl-series-hash==0.2.1",
+    "mistune<3.5",
+    "pl-series-hash==0.2.2",
     "marimo>=0.19.7",
 ]
 # Headless data server (the `buckaroo-server` entrypoint / Tauri sidecar).
@@ -98,7 +98,7 @@ polars = [
     # use and MultiprocessingExecutor sends to its workers; on 1.30 every column fails.
     "polars>=1.31.0",
     "polars[timezone]",
-    "pl-series-hash==0.2.1",
+    "pl-series-hash==0.2.2",
 ]
 
 test = [
