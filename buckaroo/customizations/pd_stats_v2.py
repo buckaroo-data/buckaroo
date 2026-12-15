@@ -57,13 +57,19 @@ TypingResult = TypedDict('TypingResult',
      'is_time': bool, 'is_decimal': bool, 'is_binary': bool, 'memory_usage': int})
 
 
+def _is_string(ser) -> bool:
+    """From pandas 2, is_string_dtype checks an object column's values, nulls included, so one null fails it.
+    Check only the non-null values."""
+    return pd.api.types.is_string_dtype(ser.dropna() if pd.api.types.is_object_dtype(ser) else ser)
+
+
 @stat()
 def typing_stats(ser: RawSeries) -> TypingResult:
     """Compute dtype and type flags for a column."""
     return {'dtype': str(ser.dtype), 'is_numeric': pd.api.types.is_numeric_dtype(ser),
         'is_integer': pd.api.types.is_integer_dtype(ser), 'is_datetime': pd.api.types.is_datetime64_any_dtype(ser),
         'is_timedelta': pd.api.types.is_timedelta64_dtype(ser), 'is_bool': pd.api.types.is_bool_dtype(ser),
-        'is_float': pd.api.types.is_float_dtype(ser), 'is_string': pd.api.types.is_string_dtype(ser),
+        'is_float': pd.api.types.is_float_dtype(ser), 'is_string': _is_string(ser),
         'is_categorical': isinstance(ser.dtype, pd.CategoricalDtype),
         'is_period': isinstance(ser.dtype, pd.PeriodDtype), 'is_interval': isinstance(ser.dtype, pd.IntervalDtype),
         'is_time': False, 'is_decimal': False, 'is_binary': False, 'memory_usage': ser.memory_usage()}
