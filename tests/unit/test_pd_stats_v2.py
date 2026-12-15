@@ -536,9 +536,9 @@ DTYPE_CASES = {
     # filtering a frame keeps every category, so a column can list categories none of its rows hold
     'category_unused': (pd.CategoricalDtype([*STRS, 'z']), pattern(STRS), expected(
         'category', ['is_categorical'] + (['is_string'] if PANDAS_MAJOR >= 2 else []), 'categorical', STRS, **STR_STATS)),
-    'datetime': ('datetime64[ns]', pattern(DAYS), expected('datetime64[ns]', ['is_datetime'], 'datetime', DAYS)),
+    'datetime': ('datetime64[ns]', pattern(DAYS), expected('datetime64[ns]', ['is_datetime'], 'datetime', DAYS, mode=DAYS[0])),
     'datetime_tz': (f'datetime64[ns, {NY}]', pattern(NY_DAYS), expected(
-        f'datetime64[ns, {NY}]', ['is_datetime'], 'datetime', NY_DAYS)),
+        f'datetime64[ns, {NY}]', ['is_datetime'], 'datetime', NY_DAYS, mode=NY_DAYS[0])),
     'timedelta': ('timedelta64[ns]', pattern(DELTAS), expected('timedelta64[ns]', ['is_timedelta'], 'duration', DELTAS)),
     'period': ('period[M]', pattern(MONTHS), expected('period[M]', ['is_period'], 'period', MONTHS)),
     'interval': ('interval[float64, right]', pattern(SPANS), expected(
