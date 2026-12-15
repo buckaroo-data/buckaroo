@@ -266,6 +266,25 @@ describe('DuckBackend search', () => {
     expect(stringCol.displayer_args).toMatchObject({ highlight_phrase: ['Al'] });
   });
 
+  it('runs the histogram queries against the search-filtered relation (#941)', async () => {
+    const src = searchableSource();
+    const histoQueries: string[] = [];
+    src.queryRows = async (sql: string) => {
+      histoQueries.push(sql);
+      return [{ name: 'x', c: 2, non_null: 2, unique_count: 0 }];
+    };
+    const backend = new DuckBackend(src, 'SELECT * FROM t');
+    await backend.initialState();
+    histoQueries.length = 0;
+
+    backend.setSearch('Al');
+    const msg = await backend.initialState();
+
+    expect(msg.df_meta.filtered_rows).toBe(2);
+    expect(histoQueries.length).toBeGreaterThan(0);
+    expect(histoQueries.every((q) => q.includes('contains('))).toBe(true);
+  });
+
   it('echoes the active search term in buckaroo_state so the StatusBar stays in sync', async () => {
     // Without the echo, the returned buckaroo_state has empty quick_command_args,
     // so the search cell's controlled value snaps back to '' while its local input
