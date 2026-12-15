@@ -36,8 +36,10 @@ test.describe('Infinite Scroll Transcript Recording', () => {
 
     // Execute the cell
     console.log('▶️ Executing widget code...');
-    await page.locator('.jp-Notebook').first().dispatchEvent('click');
-    await page.waitForTimeout(200);
+    // Click the first cell's prompt, as a user would, so the notebook has focus for Shift+Enter. A
+    // dispatched click event doesn't move focus, and JupyterLab 3.0 can still have focus on <body>
+    // here, where Shift+Enter does nothing.
+    await page.locator('.jp-Cell .jp-InputPrompt').first().click();
     await page.keyboard.press('Shift+Enter');
 
     // Wait for cell execution and widget to render
@@ -327,9 +329,8 @@ test.describe('Infinite Scroll Transcript Recording', () => {
     await page.waitForLoadState('domcontentloaded', { timeout: DEFAULT_TIMEOUT });
     await page.locator('.jp-Notebook').first().waitFor({ state: 'attached', timeout: DEFAULT_TIMEOUT });
 
-    // Execute the cell
-    await page.locator('.jp-Notebook').first().dispatchEvent('click');
-    await page.waitForTimeout(200);
+    // Execute the cell (see the first test for why a real click)
+    await page.locator('.jp-Cell .jp-InputPrompt').first().click();
     await page.keyboard.press('Shift+Enter');
 
     const outputArea = page.locator('.jp-OutputArea').first();
