@@ -1,7 +1,10 @@
 """Code that differs by pandas version. Each name is bound once, at import, to the right implementation."""
 import pandas as pd
 
-if int(pd.__version__.split('.')[0]) >= 2:
+# The only place buckaroo reads the pandas version: everything else imports this.
+PANDAS_MAJOR = int(pd.__version__.split('.')[0])
+
+if PANDAS_MAJOR >= 2:
     def int_parse(values):
         # The behavior we want: dtype_backend='pyarrow' returns Arrow-backed values, so ints stay
         # ints next to values that fail to parse, and the failures are <NA>.

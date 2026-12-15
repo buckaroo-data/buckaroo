@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 from buckaroo import ddd_library
+from buckaroo.pd_compatability import PANDAS_MAJOR
 
 def assert_dict_eq(expected, actual):
     expected_keys = sorted(expected.keys())
@@ -51,7 +52,7 @@ def _distinct_finite(values) -> int:
 
 
 # DDD frames built from types pandas<2 doesn't have (non-nanosecond datetimes), so no pandas<2 user can hold them.
-_PANDAS_2_ONLY_DDD = {'df_with_far_future_fixed_offset_timestamps'} if int(pd.__version__[0]) < 2 else set()
+_PANDAS_2_ONLY_DDD = {'df_with_far_future_fixed_offset_timestamps'} if PANDAS_MAJOR < 2 else set()
 
 
 @functools.lru_cache(maxsize=None)
