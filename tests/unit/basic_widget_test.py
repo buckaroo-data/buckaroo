@@ -1,10 +1,12 @@
 import subprocess
 import sys
 import textwrap
+import types
 
 import pytest
 import pandas as pd
 from IPython.display import display
+import buckaroo
 from buckaroo.buckaroo_widget import BuckarooWidget, BuckarooInfiniteWidget
 from buckaroo.ddd_library import (get_multiindex_cols_df, get_multiindex_int_cols_df, get_multiindex_int_levels_df,
     get_multiindex_int_names_df)
@@ -478,3 +480,14 @@ def test_import_and_display_survive_a_broken_optional_part(breakage):
         """)
     result = subprocess.run([sys.executable, '-c', script], capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stderr
+
+
+def test_is_notebook_compatible_reads_notebook_version(monkeypatch):
+    # Notebook 7.0.x has __version__ but no version_info.
+    notebook = types.ModuleType('notebook')
+    monkeypatch.setitem(sys.modules, 'notebook', notebook)
+    monkeypatch.setattr(buckaroo, 'determine_jupter_env', lambda: 'jupyter-notebook')
+    notebook.__version__ = '7.0.0'
+    assert buckaroo.is_notebook_compatible()
+    notebook.__version__ = '5.7.16'
+    assert not buckaroo.is_notebook_compatible()
