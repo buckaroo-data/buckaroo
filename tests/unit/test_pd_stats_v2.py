@@ -539,7 +539,8 @@ DTYPE_CASES = {
     'datetime': ('datetime64[ns]', pattern(DAYS), expected('datetime64[ns]', ['is_datetime'], 'datetime', DAYS, mode=DAYS[0])),
     'datetime_tz': (f'datetime64[ns, {NY}]', pattern(NY_DAYS), expected(
         f'datetime64[ns, {NY}]', ['is_datetime'], 'datetime', NY_DAYS, mode=NY_DAYS[0])),
-    'timedelta': ('timedelta64[ns]', pattern(DELTAS), expected('timedelta64[ns]', ['is_timedelta'], 'duration', DELTAS)),
+    'timedelta': ('timedelta64[ns]', pattern(DELTAS), expected(
+        'timedelta64[ns]', ['is_timedelta'], 'duration', DELTAS, mode=DELTAS[0])),
     'period': ('period[M]', pattern(MONTHS), expected('period[M]', ['is_period'], 'period', MONTHS)),
     'interval': ('interval[float64, right]', pattern(SPANS), expected(
         'interval[float64, right]', ['is_interval'], 'interval', SPANS)),
