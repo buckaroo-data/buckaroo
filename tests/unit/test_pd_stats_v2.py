@@ -8,9 +8,11 @@ import math
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from buckaroo.pluggable_analysis_framework.stat_pipeline import StatPipeline
 from buckaroo.pluggable_analysis_framework.utils import PERVERSE_DF
+from buckaroo.pd_compatability import PANDAS_MAJOR
 
 from buckaroo.customizations.pd_stats_v2 import (typing_stats, _type, base_summary_stats, numeric_stats, computed_default_summary_stats, histogram_series, histogram, pd_cleaning_stats, heuristic_fracs, orig_col_name, PD_ANALYSIS_V2)
 
@@ -437,3 +439,163 @@ class TestFullPipeline:
         passed, errors = pipeline._unit_test_result
         # Some errors may occur on edge cases, but shouldn't crash
 
+
+# ============================================================================
+# Every stat PD_ANALYSIS_V2 produces, for a column of each dtype, with each kind of null
+# ============================================================================
+
+TYPE_FLAGS = ['is_numeric', 'is_integer', 'is_float', 'is_bool', 'is_datetime', 'is_timedelta', 'is_string',
+    'is_categorical', 'is_period', 'is_interval', 'is_time', 'is_decimal', 'is_binary']
+# pandas 1 calls every object column a string. pandas 2+ only one whose values are all str, so a single None makes it obj.
+OBJ_FLAGS, OBJ_TYPE = (['is_string'], 'string') if PANDAS_MAJOR < 2 else ([], 'obj')
+
+NULL = object()  # where a column's nulls go: each test puts one kind of null there
+NULLS = {'None': None, 'nan': np.nan, 'NA': pd.NA, 'NaT': pd.NaT}
+
+
+def pattern(vals, nulls=(NULL,) * 4):
+    """Ten values A..J become 30 rows: A 4 times, B..G 3 times, H twice, I and J once, and 4 nulls. Its categorical
+    histogram has every kind of bar: the 7 most frequent, longtail (H), unique (I, J) and NA."""
+    n1, n2, n3, n4 = nulls
+    return [*vals, n1, *vals[:8], n2, *vals[:7], n3, vals[0], n4]
+
+
+def counts(length, null_count, distinct_count, unique_count):
+    return {'length': length, 'null_count': null_count, 'non_null_count': length - null_count,
+        'nan_per': null_count / length, 'distinct_count': distinct_count, 'distinct_per': distinct_count / length,
+        'unique_count': unique_count, 'unique_per': unique_count / length}
+
+
+def freqs(*vals):
+    return dict(zip(['most_freq', '2nd_freq', '3rd_freq', '4th_freq', '5th_freq'],
+        [*vals, None, None, None, None, None]))
+
+
+def expected(dtype, flags, type_, vals=None, **stats):
+    """The stats for a column. Given vals, the column is pattern(vals), and its counts, freqs and histogram follow."""
+    exp = {'dtype': dtype, '_type': type_, **{f: f in flags for f in TYPE_FLAGS},
+        'mode': np.nan, 'min': np.nan, 'max': np.nan, 'empty_count': 0, 'empty_per': 0.0, 'histogram_bins': []}
+    if vals is not None:
+        a, b, c, d, e, f, g, *_ = vals
+        exp.update(counts(30, 4, 10, 2), **freqs(a, b, c, d, e))
+        exp['histogram'] = [{'name': str(a), 'cat_pop': 13.0},
+            *[{'name': str(v), 'cat_pop': 10.0} for v in (b, c, d, e, f, g)], {'name': 'longtail', 'longtail': 7.0},
+            {'name': 'unique', 'unique': 7.0}, {'name': 'NA', 'NA': 13.0}]
+    exp.update(stats)
+    return exp
+
+
+def numeric_histogram(low_tail, populations, high_tail):
+    return [{'name': low_tail, 'tail': 1}, *[{'name': n, 'population': p} for n, p in populations],
+        {'name': high_tail, 'tail': 1}]
+
+
+NY = 'America/New_York'
+DAYS = list(pd.date_range('2024-01-01', periods=10))
+NY_DAYS = [d.tz_localize(NY) for d in DAYS]
+STRS = ['a', 'b', 'c', '', 'e', 'f', 'g', 'h', 'i', 'j']
+STR_STATS = {'empty_count': 3, 'empty_per': .1}
+MIXED = [1, 'b', 2.5, 'd', 3, 'f', 4.5, 'h', 6, 'j']
+DELTAS = list(pd.to_timedelta(range(1, 11), unit='D'))
+MONTHS = list(pd.period_range('2024-01', periods=10, freq='M'))
+SPANS = list(pd.interval_range(0.0, 10.0))
+# A list of str becomes pandas 3's str dtype, and object before that
+INFERRED_STR = ('str', ['is_string'], 'string') if PANDAS_MAJOR >= 3 else ('object', OBJ_FLAGS, OBJ_TYPE)
+
+# name: (dtype, values, expected stats). Columns without a longtail to show stay at 10 rows.
+DTYPE_CASES = {
+    'int64': ('int64', [1, 2, 2, 3, 4, 5, 6, 7, 8, 100], expected(
+        'int64', ['is_numeric', 'is_integer'], 'integer', **counts(10, 0, 9, 8), **freqs(2, 1, 3, 4, 5),
+        mode=2, min=1, max=100, mean=13.8, std=30.374697, median=4.5,
+        histogram_bins=pytest.approx([2.0, 2.6, 3.2, 3.8, 4.4, 5.0, 5.6, 6.2, 6.8, 7.4, 8.0]),
+        histogram=numeric_histogram('1–1.09', [('2–2.6', 25.0), ('2.6–3.2', 12.0), ('3.2–3.8', 0.0), ('3.8–4.4', 12.0),
+            ('4.4–5', 0.0), ('5–5.6', 12.0), ('5.6–6.2', 12.0), ('6.2–6.8', 0.0), ('6.8–7.4', 12.0), ('7.4–8', 12.0)],
+            '91.72–100'))),
+    'float64': ('float64', [1.5, 2.5, 2.5, 3.5, 4.5, 5.5, 6.5, 7.5, NULL, 10.0], expected(
+        'float64', ['is_numeric', 'is_float'], 'float', **counts(10, 1, 8, 7), **freqs(2.5, 1.5, 3.5, 4.5, 5.5),
+        mode=2.5, min=1.5, max=10.0, mean=44 / 9, std=2.758824, median=4.5,
+        histogram_bins=pytest.approx([2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5]),
+        histogram=numeric_histogram('1.5–1.58', [('2.5–3', 29.0), ('3–3.5', 0.0), ('3.5–4', 14.0), ('4–4.5', 0.0),
+            ('4.5–5', 14.0), ('5–5.5', 0.0), ('5.5–6', 14.0), ('6–6.5', 0.0), ('6.5–7', 14.0), ('7–7.5', 14.0)],
+            '9.8–10') + [{'name': 'NA', 'NA': 10.0}])),
+    'bool': ('bool', [True, False, True, True, False, True, True, False, True, True], expected(
+        'bool', ['is_numeric', 'is_bool'], 'boolean', **counts(10, 0, 2, 0), **freqs(True, False), mode=True,
+        histogram=[{'name': 'True', 'cat_pop': 70.0}, {'name': 'False', 'cat_pop': 30.0}])),
+    'boolean': ('boolean', [True, False, True, True, NULL, True, True, False, True, True], expected(
+        'boolean', ['is_numeric', 'is_bool'], 'boolean', **counts(10, 1, 2, 0), **freqs(True, False), mode=True,
+        histogram=[{'name': 'True', 'cat_pop': 70.0}, {'name': 'False', 'cat_pop': 20.0}, {'name': 'NA', 'NA': 10.0}])),
+    'object_str': ('object', pattern(STRS), expected('object', OBJ_FLAGS, OBJ_TYPE, STRS, **STR_STATS)),
+    'object_str_every_null': ('object', pattern(STRS, (None, np.nan, pd.NA, pd.NaT)), expected(
+        'object', OBJ_FLAGS, OBJ_TYPE, STRS, **STR_STATS)),
+    'string': ('string', pattern(STRS), expected('string', ['is_string'], 'string', STRS, **STR_STATS)),
+    'inferred_str': (None, pattern(STRS), expected(*INFERRED_STR, STRS, **STR_STATS)),
+    # categories in order of appearance, which is the order value_counts breaks ties in.
+    # From pandas 2, is_string_dtype looks at the categories.
+    'category': (pd.CategoricalDtype(STRS), pattern(STRS), expected(
+        'category', ['is_categorical'] + (['is_string'] if PANDAS_MAJOR >= 2 else []), 'categorical', STRS, **STR_STATS)),
+    # filtering a frame keeps every category, so a column can list categories none of its rows hold
+    'category_unused': (pd.CategoricalDtype([*STRS, 'z']), pattern(STRS), expected(
+        'category', ['is_categorical'] + (['is_string'] if PANDAS_MAJOR >= 2 else []), 'categorical', STRS, **STR_STATS)),
+    'datetime': ('datetime64[ns]', pattern(DAYS), expected('datetime64[ns]', ['is_datetime'], 'datetime', DAYS, mode=DAYS[0])),
+    'datetime_tz': (f'datetime64[ns, {NY}]', pattern(NY_DAYS), expected(
+        f'datetime64[ns, {NY}]', ['is_datetime'], 'datetime', NY_DAYS, mode=NY_DAYS[0])),
+    'timedelta': ('timedelta64[ns]', pattern(DELTAS), expected('timedelta64[ns]', ['is_timedelta'], 'duration', DELTAS)),
+    'period': ('period[M]', pattern(MONTHS), expected('period[M]', ['is_period'], 'period', MONTHS)),
+    'interval': ('interval[float64, right]', pattern(SPANS), expected(
+        'interval[float64, right]', ['is_interval'], 'interval', SPANS)),
+    'mixed_object': ('object', pattern(MIXED), expected('object', OBJ_FLAGS, OBJ_TYPE, MIXED)),
+    'unhashable': ('object', pattern([[i] for i in range(1, 11)]), expected(
+        'object', OBJ_FLAGS, OBJ_TYPE, **counts(30, 4, 0, 0), **freqs(), histogram=[{'name': 'NA', 'NA': 13.0}])),
+}
+# Nulls a column can't hold: building it raises, except NaT among str, which pandas 3 infers as object (object_str has it)
+NOT_HELD = {'float64': {'NA', 'NaT'}, 'boolean': {'NaT'}, 'interval': {'NA', 'NaT'}, 'inferred_str': {'NaT'},
+    'timedelta': {'NA'} if PANDAS_MAJOR < 2 else set()}
+
+
+def each_null():
+    for name, (dtype, vals, exp) in DTYPE_CASES.items():
+        if not any(v is NULL for v in vals):
+            yield pytest.param(dtype, vals, exp, id=name)
+            continue
+        for kind, null in NULLS.items():
+            if kind not in NOT_HELD.get(name, ()):
+                yield pytest.param(dtype, [null if v is NULL else v for v in vals], exp, id=f'{name}-{kind}')
+
+
+def all_null(exp):
+    """The stats for exp's column with every value null."""
+    return expected(exp['dtype'], [f for f in TYPE_FLAGS if exp[f]], exp['_type'], **counts(10, 10, 0, 0), **freqs(),
+        histogram=[{'name': 'NA', 'NA': 100.0}], **{k: np.nan for k in ['mean', 'std', 'median'] if k in exp})
+
+
+def _same(actual, exp):
+    if isinstance(exp, float) and math.isnan(exp):
+        return isinstance(actual, float) and math.isnan(actual)
+    if isinstance(exp, float):
+        return actual == pytest.approx(exp)
+    return bool(actual == exp)
+
+
+def assert_stats(ser, exp):
+    result, errors = StatPipeline(PD_ANALYSIS_V2, unit_test=False).process_df(pd.DataFrame({'col': ser}))
+    assert errors == []
+    [stats] = result.values()
+    assert stats.pop('memory_usage') > 0  # varies by pandas version
+    for k in ['value_counts', 'histogram_args', 'orig_col_name', 'rewritten_col_name']:
+        del stats[k]
+    assert sorted(stats) == sorted(exp)
+    assert {k: (stats[k], v) for k, v in exp.items() if not _same(stats[k], v)} == {}
+
+
+class TestDefaultStatsByDtype:
+    @pytest.mark.parametrize('dtype, vals, exp', each_null())
+    def test_default_stats(self, dtype, vals, exp):
+        assert_stats(pd.Series(vals, dtype=dtype), exp)
+
+    # int64 and bool can't hold a null. With no values, inferred_str and the other object cases are object_str.
+    @pytest.mark.parametrize('name',
+        ['float64', 'boolean', 'object_str', 'string', 'category', 'datetime', 'datetime_tz',
+         'timedelta', 'period', 'interval'])
+    def test_all_null(self, name):
+        dtype, _, exp = DTYPE_CASES[name]
+        assert_stats(pd.Series([None] * 10, dtype=dtype), all_null(exp))

@@ -113,7 +113,10 @@ BaseSummaryResult = TypedDict('BaseSummaryResult',
 
 @stat()
 def base_summary_stats(ser: RawSeries) -> BaseSummaryResult:
-    """Compute basic summary stats for a column."""
+    """Compute basic summary stats for a column.
+
+    Zero counts are dropped from value_counts, so distinct_count and most_freq..5th_freq count only the
+    categories present in the column, not every category its dtype lists."""
     length = len(ser)
     is_numeric = pd.api.types.is_numeric_dtype(ser)
     is_bool = pd.api.types.is_bool_dtype(ser)
@@ -124,6 +127,7 @@ def base_summary_stats(ser: RawSeries) -> BaseSummaryResult:
         value_counts = pd.Series([], dtype='int64', name='count')
     else:
         value_counts = ser.value_counts()
+        value_counts = value_counts[value_counts > 0]
 
     base = {'length': length, 'null_count': int(ser.isna().sum()), 'value_counts': value_counts,
         'mode': get_mode(ser), 'min': np.nan, 'max': np.nan}
