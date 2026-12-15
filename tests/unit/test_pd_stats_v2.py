@@ -536,11 +536,14 @@ DTYPE_CASES = {
     # filtering a frame keeps every category, so a column can list categories none of its rows hold
     'category_unused': (pd.CategoricalDtype([*STRS, 'z']), pattern(STRS), expected(
         'category', ['is_categorical'] + (['is_string'] if PANDAS_MAJOR >= 2 else []), 'categorical', STRS, **STR_STATS)),
-    'datetime': ('datetime64[ns]', pattern(DAYS), expected('datetime64[ns]', ['is_datetime'], 'datetime', DAYS, mode=DAYS[0])),
+    'datetime': ('datetime64[ns]', pattern(DAYS), expected(
+        'datetime64[ns]', ['is_datetime'], 'datetime', DAYS, mode=DAYS[0], min=DAYS[0], max=DAYS[-1])),
     'datetime_tz': (f'datetime64[ns, {NY}]', pattern(NY_DAYS), expected(
-        f'datetime64[ns, {NY}]', ['is_datetime'], 'datetime', NY_DAYS, mode=NY_DAYS[0])),
-    'timedelta': ('timedelta64[ns]', pattern(DELTAS), expected('timedelta64[ns]', ['is_timedelta'], 'duration', DELTAS)),
-    'period': ('period[M]', pattern(MONTHS), expected('period[M]', ['is_period'], 'period', MONTHS)),
+        f'datetime64[ns, {NY}]', ['is_datetime'], 'datetime', NY_DAYS, mode=NY_DAYS[0], min=NY_DAYS[0], max=NY_DAYS[-1])),
+    'timedelta': ('timedelta64[ns]', pattern(DELTAS), expected(
+        'timedelta64[ns]', ['is_timedelta'], 'duration', DELTAS, min=DELTAS[0], max=DELTAS[-1])),
+    'period': ('period[M]', pattern(MONTHS), expected(
+        'period[M]', ['is_period'], 'period', MONTHS, min=MONTHS[0], max=MONTHS[-1])),
     'interval': ('interval[float64, right]', pattern(SPANS), expected(
         'interval[float64, right]', ['is_interval'], 'interval', SPANS)),
     'mixed_object': ('object', pattern(MIXED), expected('object', OBJ_FLAGS, OBJ_TYPE, MIXED)),
@@ -573,6 +576,8 @@ def _same(actual, exp):
         return isinstance(actual, float) and math.isnan(actual)
     if isinstance(exp, float):
         return actual == pytest.approx(exp)
+    if isinstance(exp, pd.Timestamp):  # == compares instants, so a value moved to UTC would still match
+        return isinstance(actual, pd.Timestamp) and actual == exp and str(actual.tz) == str(exp.tz)
     return bool(actual == exp)
 
 
