@@ -52,12 +52,13 @@ def _has_unhashable_values(ser):
 
 def get_mode(ser):
     try:
-        if not pd.api.types.is_numeric_dtype(ser):
+        if not (pd.api.types.is_numeric_dtype(ser) or pd.api.types.is_datetime64_any_dtype(ser)):
             return np.nan
         mode_raw = ser.mode()
         if len(mode_raw) == 0:
             return np.nan
-        return mode_raw.values[0]
+        # iloc, not values: values converts a tz-aware column to UTC datetime64 and drops the zone
+        return mode_raw.iloc[0]
     except Exception:
         return np.nan
 
