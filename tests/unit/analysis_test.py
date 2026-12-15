@@ -1,6 +1,7 @@
 from datetime import datetime as dtdt
 import numpy as np
 import pandas as pd
+import pytest
 from buckaroo.customizations.pd_stats_v2 import base_summary_stats, histogram_series, histogram
 from buckaroo.pluggable_analysis_framework.utils import PERVERSE_DF
 
@@ -43,6 +44,18 @@ def test_unhashable():
     cleaned_result = {i:result[i] for i in result if i!='value_counts'}
     assert     {'length': 2, 'null_count': 0,
         'mode': np.nan, 'min': np.nan, 'max': np.nan} == cleaned_result
+
+@pytest.mark.parametrize('null', [None, np.nan, pd.NA, pd.NaT], ids=['None', 'nan', 'NA', 'NaT'])
+def test_datetime_mode(null):
+    jan2, mar4 = pd.Timestamp('2024-01-02'), pd.Timestamp('2024-03-04')
+    # nulls never count toward the mode, even when they outnumber every date
+    for vals in ([jan2, jan2, mar4, null], [jan2, null, null, null]):
+        days = pd.Series(vals, dtype='datetime64[ns]')
+        assert base_summary_stats(days)['mode'] == jan2
+        tz_mode = base_summary_stats(days.dt.tz_localize('America/New_York'))['mode']
+        assert tz_mode == jan2.tz_localize('America/New_York')
+        assert str(tz_mode.tz) == 'America/New_York'
+    assert np.isnan(base_summary_stats(pd.Series([null, null], dtype='datetime64[ns]'))['mode'])
 
 def test_unhashable_value_counts_empty():
     # value_counts on a list/dict/set-typed Series is meaningless (each row is

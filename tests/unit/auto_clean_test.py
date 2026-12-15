@@ -1,6 +1,7 @@
 
 import pandas as pd
 from buckaroo.auto_clean import auto_clean as ac
+from buckaroo.pd_compatability import PANDAS_MAJOR
 from pandas import NA as NA
 from numpy import nan
 from pandas.testing import assert_series_equal
@@ -55,7 +56,7 @@ ONLY_NANS_META = {'datetime': 0, 'datetime_error': 0, 'int': 0, 'int_error': 0, 
 
 
 def test_get_typing_metadata():
-    if int(pd.__version__[0]) < 2:
+    if PANDAS_MAJOR < 2:
         return
 
     # In pandas 3.0+, string Series have a 'str' dtype rather than 'object',
@@ -133,3 +134,7 @@ def test_coerce_series():
     assert_series_equal(
         ac.coerce_series(pd.Series(['a', 2.0, 3.1, None, NA]), 'float'),
         pd.Series([nan, 2, 3.1, nan, nan], dtype='float'))
+
+    assert_series_equal(
+        ac.coerce_series(pd.Series(['a', 2, None, NA]), 'string'),
+        pd.Series(['a', '2', NA, NA], dtype='string'))

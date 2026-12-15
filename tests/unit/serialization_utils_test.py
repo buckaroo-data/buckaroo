@@ -2,6 +2,7 @@ from datetime import date
 import pytest
 import pandas as pd
 from buckaroo.ddd_library import get_multiindex_with_names_index_df, get_multiindex_cols_df, get_multiindex_index_df
+from buckaroo.pd_compatability import PANDAS_MAJOR
 from buckaroo.serialization_utils import (
     is_ser_dt_safe, is_dataframe_datetime_safe, check_and_fix_df, pd_to_obj,
     to_parquet, DuplicateColumnsException, _json_encode_cell)
@@ -20,7 +21,7 @@ dt_index_with_tz = pd.DatetimeIndex(pd.to_datetime(dt_strs).tz_convert('UTC'))
 
 # pandas<2 parses a string offset to pytz.FixedOffset, which serializes, so is_ser_dt_safe rightly calls it
 # safe there; these expectations are pandas 2's, where it's a datetime.timezone that to_json can't handle.
-pandas_2_tz = pytest.mark.skipif(int(pd.__version__[0]) < 2, reason="pandas<2 serializes fixed offsets")
+pandas_2_tz = pytest.mark.skipif(PANDAS_MAJOR < 2, reason="pandas<2 serializes fixed offsets")
 
 
 @pandas_2_tz
