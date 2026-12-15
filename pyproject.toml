@@ -155,7 +155,7 @@ marimo = [
 jupyterlab = ["jupyterlab>=3.0.0"]
 # 6.5.6 is the oldest Notebook that runs when installed today: earlier releases fail to start, or
 # drop kernel websockets, against the current jupyter_client, traitlets and jupyter_server they get
-# paired with. TestNotebookMinMax checks this floor.
+# paired with. TestJupyterLabMinMax checks this floor.
 notebook = ["notebook>=6.5.6"]
 packaging_tools = [
     "twine",

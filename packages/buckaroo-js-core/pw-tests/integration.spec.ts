@@ -115,10 +115,9 @@ test.describe('Buckaroo Widget JupyterLab Integration', () => {
     console.log(`▶️ Executing widget code from ${notebookName}...`);
     // Wait for notebook to be fully interactive
     await page.waitForLoadState('domcontentloaded', { timeout: DEFAULT_TIMEOUT });
-    // Focus on the notebook and use keyboard shortcut to run cell (Shift+Enter)
-    // Use dispatchEvent to trigger click without visibility requirement
-    await page.locator('.jp-Notebook').first().dispatchEvent('click');
-    await page.waitForTimeout(200);
+    // Click the first cell's prompt, as a user would, so the notebook has focus for Shift+Enter. A
+    // dispatched click event doesn't move focus, and Notebook 7.7 on CI left it on the page root.
+    await page.locator('.jp-Cell .jp-InputPrompt').first().click();
     await page.keyboard.press('Shift+Enter');
 
     // Wait for cell execution to complete
