@@ -326,6 +326,14 @@ class TestFormattedCharCount:
         meta = {'max': float('nan'), 'min': 0}
         assert _formatted_char_count(disp, meta) == 1 + 0 + 1 + 2 + 0  # 4
 
+    def test_float_infinity_guard(self):
+        # inf/-inf bounds are skipped like NaN, leaving the finite bound or 1 digit
+        disp = {'displayer': 'float', 'max_fraction_digits': 2}
+        assert _formatted_char_count(disp, {'max': float('inf'), 'min': 1.5}) == 1 + 0 + 1 + 2 + 0
+        assert _formatted_char_count(disp, {'max': 4.5, 'min': float('-inf')}) == 1 + 0 + 1 + 2 + 0
+        assert _formatted_char_count(disp, {'max': float('inf'), 'min': float('-inf')}) == 1 + 0 + 1 + 2 + 0
+        assert _formatted_char_count(disp, {'max': float('inf'), 'min': -100}) == 3 + 0 + 1 + 2 + 1
+
     def test_float_none_metadata(self):
         # None values in metadata → treated as 0
         disp = {'displayer': 'float', 'max_fraction_digits': 3}
@@ -383,6 +391,13 @@ class TestFormattedCharCount:
 
 
 class TestEstimateMinWidthPx:
+    def test_infinity_float_keeps_float_displayer(self):
+        # a float column whose bounds include inf still sizes and styles as float
+        meta = {'_type': 'float', 'max': float('inf'), 'min': 1.5}
+        cc = DefaultMainStyling.style_column('with_inf', meta)
+        assert cc['displayer_args']['displayer'] == 'float'
+        assert cc['ag_grid_specs']['minWidth'] > 0
+
     def test_data_wider_than_header(self):
         # float with large values, short header "a"
         disp = {'displayer': 'float', 'max_fraction_digits': 3}

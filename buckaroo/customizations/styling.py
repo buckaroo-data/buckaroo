@@ -1,3 +1,5 @@
+import math
+
 from buckaroo.dataflow.dataflow import StylingAnalysis
 from typing import Any, Dict
 from buckaroo.styling_helpers import obj_, float_, inherit_, pinned_histogram
@@ -21,12 +23,19 @@ def _formatted_char_count(displayer_args, column_metadata):
     if d == 'float':
         max_val = column_metadata.get('max', 0) or 0
         min_val = column_metadata.get('min', 0) or 0
-        max_abs = max(abs(max_val), abs(min_val))
-        int_digits = max(1, len(str(int(max_abs)))) if max_abs == max_abs else 1  # nan guard
+        finite_vals = []
+        for v in (max_val, min_val):
+            try:
+                if math.isfinite(v):
+                    finite_vals.append(v)
+            except TypeError:
+                pass
+        max_abs = max((abs(v) for v in finite_vals), default=0)
+        int_digits = max(1, len(str(int(max_abs))))
         commas = (int_digits - 1) // 3
         frac = displayer_args.get('max_fraction_digits', 0)
         decimal = 1 if frac > 0 else 0
-        sign = 1 if min_val < 0 else 0
+        sign = 1 if any(v < 0 for v in finite_vals) else 0
         return int_digits + commas + decimal + frac + sign + affix
 
     if d == 'integer':
