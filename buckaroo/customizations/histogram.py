@@ -3,7 +3,8 @@ import numpy as np
 
 
 def force_float(n):
-    if isinstance(n, np.floating):
+    # numpy ints too: abs() of an int at its dtype's minimum overflows to itself
+    if isinstance(n, (np.floating, np.integer)):
         return n.item()
     else:
         return n
