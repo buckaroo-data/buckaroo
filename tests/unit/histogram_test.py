@@ -165,3 +165,15 @@ def test_columns_with_nothing_to_bucket_still_get_a_histogram(values):
     sdf, errs = _process(pd.DataFrame({'a': values}))
     assert errs == []
     assert len(sdf['a']['histogram']) > 0
+
+
+@pytest.mark.parametrize("dtype,low", [("int8", -128), ("int16", -2**15), ("int32", -2**31), ("int64", -2**63)])
+def test_numpy_int_column_holding_its_dtype_minimum_labels_the_low_tail_with_it(dtype, low):
+    """abs() of a numpy int at its dtype's minimum overflows to itself, which
+    used to make fmt_num print the bound as 0."""
+    values = [low] + list(range(100))
+    sd, _ = StatPipeline(PD_ANALYSIS_V2, unit_test=False).process_df(
+        pd.DataFrame({"a": pd.Series(values, dtype=dtype)}))
+    first = sd["a"]["histogram"][0]
+    # the low bound is negative, so the label must start with a minus sign (not "0")
+    assert first["name"].startswith("-"), first
