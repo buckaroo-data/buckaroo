@@ -176,10 +176,10 @@ export class DuckBackend {
     // the SDType pivot.
     const histos = await computeHistograms(
       this.source,
-      plan.renamedRelation(this.effectiveSql),
+      plan.renamedRelation(this.searchEffectiveSql(plan)),
       plan,
       sd,
-      this.totalRows,
+      filteredRows,
     );
     statRows.splice(1, 0, { [INDEX_COL]: 'histogram', level_0: 'histogram', ...histos });
 
